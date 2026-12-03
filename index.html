@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brand [Dis]assembly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ═════════ HOME ═════════ -->
+<main id="home" class="view">
+  <h1 class="sr-only">Brand [Dis]assembly — an interactive guide to designing a brand, by Oleg Yershov</h1>
+  <!-- the animated title + 3D chapter tower (drawn by script.js) -->
+  <canvas id="hero" aria-hidden="true"></canvas>
+  <!-- real links behind the tower pieces, for keyboard and screen readers -->
+  <nav class="hero-nav" aria-label="Book chapters">
+    <a href="#strategy" data-id="strategy">Chapter 01: Strategy</a>
+    <a href="#language" data-id="language">Chapter 02: Language</a>
+    <a href="#visuals" data-id="visuals">Chapter 03: Visuals</a>
+    <a href="#application" data-id="application">Chapter 04: Application</a>
+  </nav>
+  <button class="skip" id="skip" type="button">SKIP INTRO →</button>
+</main>
+
+<!-- ═════════ CHAPTER ═════════ -->
+<div id="chapter" class="view">
+  <header class="topbar">
+    <a class="home-link" href="#" aria-label="Back to the circle">
+      <svg width="26" height="26" viewBox="-500 -500 1000 1000" id="mini"></svg>
+      <span>BRAND [DIS]ASSEMBLY</span>
+    </a>
+    <nav class="chap-nav" id="chapNav"></nav>
+  </header>
+
+  <section class="band">
+    <div class="band-inner">
+      <div class="lead"></div>
+      <div class="numeral" id="cNum">01</div>
+      <div class="vr"></div>
+      <h1 id="cTitle"></h1>
+    </div>
+  </section>
+
+  <div class="chline" id="cLine"></div>
+
+  <div class="layout">
+    <div>
+      <div class="stack" id="stack"></div>
+      <div class="pager" id="pager"></div>
+    </div>
+    <aside class="side" id="side" aria-label="Sections in this chapter"></aside>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
