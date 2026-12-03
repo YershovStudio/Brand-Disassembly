@@ -1,0 +1,120 @@
+:root{
+  --bg:#fdfcf7;
+  --ink:#5f5e5b;
+  --body:#66645f;
+  --line:#9d9b97;
+  --faint:#b3b0aa;
+  --ghost:#e3e1dc;
+  --band:#e8f3f5;
+
+  --purple:#8b6fa8; --purple-fill:#f6eaf3;
+  --orange:#c8693a; --orange-fill:#f8e3d5;
+  --green:#869f81;  --green-fill:#f4f7ec;
+  --yellow:#d9bb4f; --yellow-fill:#fdf6e2; --yellow-ink:#c2a434;
+
+  --mono:"Share Tech Mono", ui-monospace, monospace;
+  --sans:"Jost", "Futura", "Century Gothic", sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--body);font-family:var(--sans)}
+body{min-height:100vh;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit}
+.view{display:none}
+.view.on{display:block}
+
+/* ───────────── HOME ───────────── */
+#home{position:relative;height:100vh;height:100dvh;min-height:520px;overflow:hidden}
+#home.on{display:block}
+#hero{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+
+/* links behind the tower pieces: hidden, but reachable by keyboard / screen readers */
+.sr-only,.hero-nav a{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+.skip{position:absolute;right:clamp(14px,3vw,32px);bottom:clamp(14px,3vw,28px);
+  font-family:var(--mono);font-size:13px;letter-spacing:2px;color:var(--faint);
+  background:none;border:0;padding:12px 6px;cursor:pointer;transition:color .2s,opacity .4s}
+.skip:hover,.skip:focus-visible{color:var(--ink)}
+.skip:focus-visible{outline:1.5px solid var(--line);outline-offset:2px;border-radius:4px}
+.skip.gone{opacity:0;pointer-events:none}
+
+/* ───────────── CHAPTER ───────────── */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:14px clamp(16px,4vw,48px);font-family:var(--mono);letter-spacing:2px;font-size:14px;color:var(--line)}
+.home-link{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.home-link:hover{color:#2f2e2c}
+.chap-nav{display:flex;gap:6px}
+.chap-nav a{text-decoration:none;padding:6px 10px;border:1.5px solid transparent;border-radius:6px;color:var(--faint)}
+.chap-nav a:hover{color:var(--ink)}
+.chap-nav a.cur{border-color:var(--line);color:var(--ink)}
+
+.band{background:var(--band);padding:clamp(36px,6vw,64px) 0 clamp(26px,4vw,40px)}
+.band-inner{display:flex;align-items:center;gap:clamp(14px,2vw,26px)}
+.lead{flex:0 0 clamp(40px,12vw,150px);height:2px;background:var(--line);position:relative}
+.lead::after{content:"";position:absolute;right:-4px;top:-4px;width:10px;height:10px;background:var(--line)}
+.numeral{font-family:var(--mono);font-size:clamp(84px,12vw,138px);line-height:.8;color:transparent;
+  -webkit-text-stroke:2px var(--faint);letter-spacing:-4px}
+.vr{width:2px;align-self:stretch;background:var(--faint);margin:8px 0}
+.band h1{margin:0;font-family:var(--mono);font-weight:400;color:var(--ink);
+  font-size:clamp(36px,5.6vw,68px);line-height:.92;letter-spacing:clamp(3px,.7vw,8px)}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:10px;vertical-align:middle}
+
+.chline{display:flex;align-items:center;gap:20px;margin:34px 0 46px;color:var(--ghost);
+  font-family:var(--mono);font-size:clamp(34px,5.2vw,62px);letter-spacing:6px;white-space:nowrap}
+.chline::before,.chline::after{content:"";flex:1;border-top:2px dashed var(--ghost)}
+.chline::before{flex:0 0 clamp(20px,30vw,540px)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:clamp(20px,4vw,60px);
+  max-width:1160px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 60px}
+
+.stack{position:relative;padding-left:44px}
+.stack::before{content:"";position:absolute;left:14px;top:60px;bottom:120px;border-left:2px solid var(--ghost)}
+
+.block{position:relative;border:2px solid var(--line);border-radius:9px;background:var(--bg);
+  padding:38px clamp(20px,3.4vw,36px) 46px;scroll-margin-top:30px}
+.block h2{position:absolute;top:-.78em;left:12px;margin:0;padding:0 8px 0 4px;background:var(--bg);
+  font-family:var(--mono);font-weight:400;font-size:clamp(22px,2.6vw,28px);letter-spacing:3px;color:var(--ink);line-height:1.2}
+.block p{margin:0 0 1em;font-size:clamp(16px,1.6vw,18.5px);line-height:1.6;text-align:justify;hyphens:auto}
+.block p:last-child{margin-bottom:0}
+.block p.ph{color:var(--faint);font-style:italic;text-align:left}
+
+/* puzzle tabs on each block */
+.block::after,.block.has-top::before{content:"";position:absolute;right:clamp(30px,7vw,70px);width:140px;height:20px;
+  border:2px solid var(--line);background:var(--bg)}
+.block::after{bottom:-20px;border-top:none;border-radius:0 0 7px 7px}
+.block.has-top::before{top:-20px;border-bottom:none;border-radius:7px 7px 0 0}
+.block.last::after{display:none}
+
+.num{position:absolute;left:-46px;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;
+  border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;
+  clip-path:inset(0 0 0 0)}
+.num span{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;
+  font-family:var(--sans);font-size:15px;color:var(--ink)}
+
+.gap{position:relative;height:66px}
+.chev{position:absolute;right:clamp(30px,7vw,70px);width:140px;top:10px;display:flex;justify-content:space-around}
+.chev svg{width:30px;height:34px}
+.chev path{fill:none;stroke:var(--ghost);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+
+.side{position:sticky;top:30px;align-self:start;display:flex;flex-direction:column;gap:14px;padding-top:20px}
+.side a{display:block;width:26px;height:26px;background:var(--ghost);border-radius:2px;transition:background .2s}
+.side a:hover{background:var(--faint)}
+.side a.active{background:var(--line)}
+
+.pager{display:flex;justify-content:space-between;gap:20px;margin-top:70px;padding-top:28px;border-top:2px dashed var(--ghost);
+  font-family:var(--mono);letter-spacing:2px;font-size:15px}
+.pager a{text-decoration:none;color:var(--line);display:flex;flex-direction:column;gap:6px}
+.pager a b{font-weight:400;font-size:22px;color:var(--ink)}
+.pager a:hover b{text-decoration:underline;text-underline-offset:5px}
+.pager .nx{text-align:right;margin-left:auto}
+
+@media (max-width:700px){
+  .layout{grid-template-columns:1fr}
+  .side{display:none}
+  .chap-nav a span{display:none}
+  .stack{padding-left:30px}
+  .num{left:-34px;width:36px;height:36px}
+  .num span{width:24px;height:24px;font-size:13px}
+  .stack::before{left:6px}
+  .block h2{font-size:20px}
+}
