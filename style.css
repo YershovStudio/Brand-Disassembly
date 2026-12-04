@@ -126,6 +126,14 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .alt-mark:hover{color:var(--brand-grey)}
 .alt-mark:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
 #home .alt-mark{left:clamp(14px,3vw,32px);translate:none;bottom:calc(clamp(14px,3vw,28px) + 9px)}   /* bottom left on every screen size, level with the middle of GET THE BOOK (bottom right) */   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
+/* the tagline header: under the top-left circle (its height: 26 + 2 x 7.35 px, + 16 px), left edges lined up, two lines;
+   Proto Mono Regular, tracking -50, bigger on bigger screens */
+.tag-head{display:none}
+#home .tag-head{display:block;position:absolute;z-index:2;margin:0;
+  left:round(clamp(14px,3vw,32px),1px);top:calc(round(clamp(14px,3vw,28px),1px) + 40.7px + 16px);
+  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;font-size:clamp(20px,2.25vw,36px);line-height:1.05;
+  color:var(--ink);white-space:nowrap;pointer-events:none;transition:opacity .4s ease}
+#home .tag-head.gone{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #home .alt-bar.gone,#home .alt-mark.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 .alt-logo{display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;color:var(--brand-grey);cursor:pointer;transition:color .2s}
 .alt-logo:hover{color:#2f2e2c}

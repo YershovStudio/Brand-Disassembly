@@ -170,8 +170,8 @@ const Hero = (()=>{
    {id:"language",k:2,fill:"#f4f7ec",stroke:"#869f81",ink:"#7b9476",dir:[1,1],rot:-10,order:1,right:true,
     lines:[{t:"ASSEMBLY",x:196,y:238,s:44,ls:-2.2,w:400,al:"c"}]},
    {id:"visuals",k:3,fill:"#fdf6e2",stroke:"#d9bb4f",ink:"#c2a434",dir:[-1,1],rot:14,order:2,right:true,
-    lines:[{t:"A BEGINNER’S GUIDE TO",x:-32,y:48,s:20,ls:-1,al:"r"},
-           {t:"DESIGNING A BRAND",x:-32,y:74,s:20,ls:-1,al:"r"}]}
+    lines:[]}   // no tagline on this piece (it arrives blank); to bring one back (it types in):
+    // lines:[{t:"FOUR PARTS.",x:-32,y:48,s:20,ls:-1,al:"r"},{t:"EVERY BRAND.",x:-32,y:74,s:20,ls:-1,al:"r"}]
   ];
   pieces.forEach(p=>{p.side=mix(p.fill,p.stroke,.38);p.lineC=mix(p.fill,p.stroke,.5);p.h=0;p.focus=false;
     const c=CHAPTERS[p.id];p.ch=`CH.${c.n} — ${c.name}`;p.desc=c.desc});
@@ -294,6 +294,7 @@ const Hero = (()=>{
   const FLY_THROUGH=false,ZOOM_STAY=1000,BACK_TXT=300,BACK_D=1100;
   const backP=now=>leaving&&leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5,BACK_D)):0;   // 0..1: zooming back out
   const backTxt=now=>leaving&&leaving.back?1-eIO(prog(now,leaving.back.at,BACK_TXT)):1;   // the text and button fading
+  const NAV_OUT=400;   // a click: how long the top-left nav + tagline take to fade out (from the click)
   const zoomBack=()=>{if(leaving&&!FLY_THROUGH&&!leaving.back&&!leaving.pend)leaving.back={at:performance.now()}};
   const LEAVE_FADE=450;   // ms: how long everything but the clicked piece takes to fade out
   const FLY_Z=16,FLY_EASE=7.5;   // FLY_EASE: the fly-through's speed grows exponentially at this rate (higher = slower start, harder rush at the end)   // how much further the camera zooms while flying through a clicked piece
@@ -872,7 +873,7 @@ const Hero = (()=>{
           // constant on-screen size: it doesn't grow when the piece turns flat on hover (or shrink with the piece)
           const fs=Math.max(12,24*S)*Math.hypot(cP,cT*sP)/p.faceS*(cam?cam.Z:1);   // (zooms with the camera when a piece is clicked)
           ctx.setTransform(...p.face);   // Proto Mono Regular
-          const nm=CHAPTERS[p.id].name;
+          const nm="CH."+String(ORDER.indexOf(p.id)+1).padStart(2,"0");   // just the chapter number (CH.01-CH.04), not the name
           // the other pieces' names fade out on a click (the same ALT_NAMES_IN fade they came in with) and fade back in as
           // the zoom back out ends
           let oN=1;if(leaving&&leaving.id!==p.id){const o=eIO(prog(now,leaving.at,ALT_NAMES_IN)),
@@ -881,7 +882,7 @@ const Hero = (()=>{
           // in together with the others, at the end of the zoom back out (not as soon as the piece starts turning back)
           let hN=1-eIO(clamp(p.h));if(leaving&&leaving.id===p.id)hN=leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5+BACK_D-ALT_NAMES_IN,ALT_NAMES_IN)):Math.min(hN,1-eIO(clamp(p.h)));
           ctx.globalAlpha=lp*labFade(p)*oN*hN;   // the name fades away as the clicked piece turns flat
-          // name only, no chapter number; drawn once into an image and moved with the piece (live text shimmered while moving)
+          // number only (CH.01-CH.04); drawn into an image and moved with the piece (live text shimmered while moving)
           textImg(nm,p.faceC[0],p.faceC[1],fs,p.ink,TITLE);
           ctx.globalAlpha=1;p.box=null;continue;
         }
@@ -948,10 +949,18 @@ const Hero = (()=>{
         if(!leaving.txt)leaving.txt=leaveText(p,x1-x0);
         const L=leaving.txt,k=(x1-x0)/L.w0,cx0=(x0+x1)/2,cy0=(y0+y1)/2;
         ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-        if(nA>0){const img=L.name.img,w=img.width/L.res*k,h=img.height/L.res*k;ctx.globalAlpha=nA;ctx.drawImage(img,(cx0-w/2)*dpr,(cy0-L.name.mid*k)*dpr,w*dpr,h*dpr)}   // (centered on the middle of its capitals)
+        // drawn as vector letters from the font's outlines (vecGlyph) when it has them all: the images below were shrunk a
+        // lot while zooming back out, which made the letters jitter
+        const vecOK=ln=>PP&&[...ln.txt].every(c=>PP.g[c]);
+        const vecLine=(ln,cy,alphaAt)=>{const sz=ln.size*k,ls=-.05*sz;let x=cx0-ln.tw*k/2;const by=cy+ln.capH*k/2;
+          screen();[...ln.txt].forEach((c,i)=>{const a=alphaAt(i);if(a>0){ctx.globalAlpha=a;vecGlyph(c,x,by,sz,p.ink)}x+=PP.g[c][0]*sz/PP.upm+ls});ctx.setTransform(1,0,0,1,0,0)};
+        if(nA>0&&vecOK(L.name))vecLine(L.name,cy0,()=>nA);
+        else if(nA>0){const img=L.name.img,w=img.width/L.res*k,h=img.height/L.res*k;ctx.globalAlpha=nA;ctx.drawImage(img,(cx0-w/2)*dpr,(cy0-L.name.mid*k)*dpr,w*dpr,h*dpr)}   // (centered on the middle of its capitals)
         // the description types in letter by letter (like the tagline on the title): each letter is its own slice of
         // its line's image, fading in over T.descFade ms, T.descStep ms after the one before
-        if(dA>0){let j=0;L.desc.forEach((ln,r)=>{const img=ln.img,R=L.res,w=img.width/R*k,h=img.height/R*k,
+        if(dA>0&&L.desc.every(vecOK)){let j=0;L.desc.forEach((ln,r)=>{const j0=j;
+            vecLine(ln,cy0+(r-(L.desc.length-1)/2)*L.lh*k,i=>dA*clamp((dT-(j0+i)*T.descStep)/T.descFade));j+=[...ln.txt].length+1})}
+        else if(dA>0){let j=0;L.desc.forEach((ln,r)=>{const img=ln.img,R=L.res,w=img.width/R*k,h=img.height/R*k,
             lx=cx0-w/2,ly=cy0+(r-(L.desc.length-1)/2)*L.lh*k-ln.mid*k;
           for(let i=0;i<ln.xs.length-1;i++,j++){const a=dA*clamp((dT-j*T.descStep)/T.descFade);if(a<=0)continue;
             const sx=ln.xs[i],sw=ln.xs[i+1]-sx;ctx.globalAlpha=a;
@@ -1037,13 +1046,14 @@ const Hero = (()=>{
     sideEl.classList.toggle("on",t>T.logo);
     // clicking a piece: the menu goes away (slides out / rolls up and fades, with its tab and the narrow-screen logo button);
     // only how it looks: the tower doesn't move, and the menu's open/closed setting is kept for when you come back
-    const navOut=leaving?eIO(prog(performance.now(),leaving.at,FLY_THROUGH?LEAVE_FADE:BACK_D))*(1-backP(performance.now())):0;
+    const navOut=leaving?eIO(prog(performance.now(),FLY_THROUGH?leaving.at:leaving.clk,FLY_THROUGH?LEAVE_FADE:NAV_OUT))*(1-backP(performance.now())):0;   // (no fly-through: the nav fades quickly, NAV_OUT, from the click itself, not after the hover and over the whole zoom)
     sideEl.style.opacity=navOut?1-navOut:"";menuBtn.style.opacity=navOut?1-navOut:"";replayBtn.style.opacity=navOut?1-navOut:"";
     if(topLogoEl){topLogoEl.classList.toggle("gone",t<T.logo);topLogoEl.style.opacity=navOut?1-navOut:""}   // the logo: with the buttons
     if(cornerEl){cornerEl.classList.toggle("gone",t<T.logo);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
     if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
     if(zoomCta)zoomCta.classList.toggle("gone",t<T.logo);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click
-    for(const id of ["altBar","altMark"]){const el=document.getElementById(id);el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut?1-navOut:""}   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
+    for(const id of ["altBar","altMark","tagHead"]){const el=document.getElementById(id);el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut&&id!=="altMark"?1-navOut:"";   // (the wordmark bottom left never fades on a click)
+      el.style.transition=navOut&&id!=="altMark"?(id==="altBar"?"width .4s cubic-bezier(.45,0,.35,1)":"none"):""}   // (their CSS opacity transition would make the fade lag behind)   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
     if(burgerEl){burgerEl.classList.toggle("gone",t<T.logo);burgerEl.style.opacity=navOut?1-navOut:"";
       if(navOut||t<T.logo)document.dispatchEvent(new Event("burger-close"))}
     {const q=sideProg(t)*(1-navOut);
@@ -1100,7 +1110,7 @@ const Hero = (()=>{
       const W0=tw+2*pad,H0=capH+2*pad+size*.3;xs.push(W0);
       const cv2=document.createElement("canvas");cv2.width=Math.ceil(W0*res);cv2.height=Math.ceil(H0*res);
       const c2=cv2.getContext("2d");c2.scale(res,res);c2.font=font;c2.letterSpacing=`${-.05*size}px`;c2.fillStyle=p.ink;c2.textBaseline="alphabetic";
-      c2.fillText(txt,pad,pad+capH);return {img:cv2,xs,mid:pad+capH/2}};
+      c2.fillText(txt,pad,pad+capH);return {img:cv2,xs,mid:pad+capH/2,txt,size,capH,tw}};
     const nm=line(c.name,`400 ${fs}px ${TITLE}`,fs);
     ctx.save();ctx.font=`400 ${ds}px ${TITLE}`;ctx.letterSpacing=`${-.05*ds}px`;const txt=altLook&&c.short?c.short:c.desc,lines=wrap(txt,w0*.62);ctx.restore();   // (small screens: the short version)
     return {w0,res,lh,n:txt.length,name:nm,desc:lines.map(l=>line(l,`400 ${ds}px ${TITLE}`,ds))}};
@@ -1110,7 +1120,7 @@ const Hero = (()=>{
     // the click's move only starts once the piece is fully in its hover state (turned flat and shrunk): if it isn't yet
     // (a tap, the keyboard, a quick click), it finishes the hover first (pend; the frame starts the move when it's done)
     const q=pieces.find(r=>r.id===id),ready=FLY_THROUGH||(q&&(q.s2||0)>CLICK_AFTER&&q.h>CLICK_AFTER);
-    leaving=ready?{id,at:performance.now()}:{id,at:Infinity,pend:true};
+    leaving=ready?{id,at:performance.now()}:{id,at:Infinity,pend:true};leaving.clk=performance.now();   // clk: the click itself (the nav fades from here)
     const p=pieces.find(q=>q.id===id);
     // drop + turn/zoom together, name, fly through it, then go (the chapter page starts in the piece's color and fades in)
     if(FLY_THROUGH)setTimeout(()=>{pendingFlash=p?flyColor(p):null;location.hash=id},leaveAt()+T.leaveFly);
