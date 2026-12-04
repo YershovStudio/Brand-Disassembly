@@ -8,7 +8,7 @@ const CHAPTERS = {
   strategy: {
     n:"01", name:"STRATEGY", color:"var(--orange)",
     desc:"Decide what the brand stands for and who it’s for.",
-    short:"Decide what it stands for.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
+    short:"Decide what the brand stands for.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"IDENTIFY THE\nPURPOSE", line:"CH.01: START",
     blocks:[
       {h:"THE PROBLEM", p:[
@@ -27,7 +27,7 @@ const CHAPTERS = {
   language: {
     n:"02", name:"LANGUAGE", color:"var(--green)",
     desc:"Give it a voice, message, name, and a line people remember.",
-    short:"Give it a voice and a name.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
+    short:"Give the brand a voice and a name.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"FIND THE\nVOICE", line:"CH.02: SPEAK",
     blocks:[
       {h:"THE NAME",    p:[], ph:true},
@@ -38,7 +38,7 @@ const CHAPTERS = {
   visuals: {
     n:"03", name:"VISUALS", color:"var(--yellow)",
     desc:"Give the brand a look that is recognizable at a glance.",
-    short:"Give it a recognizable look.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
+    short:"Give the brand a recognizable look.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"BUILD THE\nLOOK", line:"CH.03: SEE",
     blocks:[
       {h:"THE MARK",  p:[], ph:true},
@@ -49,7 +49,7 @@ const CHAPTERS = {
   application: {
     n:"04", name:"APPLICATION", color:"var(--purple)",
     desc:"Put the system to work everywhere people meet the brand.",
-    short:"Put it to work everywhere.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
+    short:"Put the brand to work everywhere.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"PUT IT TO\nWORK", line:"CH.04: USE",
     blocks:[
       {h:"THE TOUCHPOINTS", p:[], ph:true},
@@ -284,16 +284,17 @@ const Hero = (()=>{
   let dotK=1;   // dot size factor (the clicked piece's line zooms with the camera)
   const BOX_GROW=.12;
   const TURN_EASE=8;   // how quickly a hovered piece turns flat and back (lower = slower, softer)
-  const LEAVE_DRIFT=48;   // px: how far the clicked piece floats around while it zooms in (grows from 0)
+  const LEAVE_DRIFT=0;   // (was 48: removed; the clicked piece keeps only its normal idle drift)   // px: how far the clicked piece floats around while it zooms in (grows from 0)
   // the fly-through into the chapter page is switched off for now (all its code is still there: set this to true to bring it
   // back). Instead the zoomed-in piece holds with its name, description and a GET THE BOOK button under them, until it's
   // clicked again (or Esc), or ZOOM_STAY ms after everything has appeared (counted again after the button is hovered);
   // then the text and button fade (BACK_TXT ms) and the camera zooms back out to the tower while everything else fades
   // back in (BACK_D ms)
+  const CLICK_AFTER=.75;   // a click's zoom starts once the hover's turn + shrink is this far along (the rest finishes during the zoom)
   const FLY_THROUGH=false,ZOOM_STAY=1000,BACK_TXT=300,BACK_D=1100;
   const backP=now=>leaving&&leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5,BACK_D)):0;   // 0..1: zooming back out
   const backTxt=now=>leaving&&leaving.back?1-eIO(prog(now,leaving.back.at,BACK_TXT)):1;   // the text and button fading
-  const zoomBack=()=>{if(leaving&&!FLY_THROUGH&&!leaving.back)leaving.back={at:performance.now()}};
+  const zoomBack=()=>{if(leaving&&!FLY_THROUGH&&!leaving.back&&!leaving.pend)leaving.back={at:performance.now()}};
   const LEAVE_FADE=450;   // ms: how long everything but the clicked piece takes to fade out
   const FLY_Z=16,FLY_EASE=7.5;   // FLY_EASE: the fly-through's speed grows exponentially at this rate (higher = slower start, harder rush at the end)   // how much further the camera zooms while flying through a clicked piece
   const BOX_EASE=5.5;
@@ -340,7 +341,7 @@ const Hero = (()=>{
     return [x/(3*A),y/(3*A)]})();
   const TOWER_FB=.93;     // scale of the back piece (purple) in the tower
   const TOWER_FRONT=.89;  // scale of the front piece (green): a bit smaller, its curved front wall makes it look bigger
-  const HOVER_GROW=-.28;   // hovered piece: turns flat to face the viewer and scales by this much (negative = shrinks, so the taller flat view stays on screen)
+  const HOVER_GROW=-.34;   // (was -.28)   // hovered piece: turns flat to face the viewer and scales by this much (negative = shrinks, so the taller flat view stays on screen)
   const LABEL_GROW=0;     // hovered piece's label line extension (0 = the caption box stays put on hover)
   const scr=(x,y)=>[cPf*x-sPf*y,cTf*(sPf*x+cPf*y)];
   pieces.forEach(p=>{
@@ -476,6 +477,7 @@ const Hero = (()=>{
 
   // state
   let drag=null,dragClick=false;   // drag: {p, k:"p" (piece) or "b" (its box), x0, y0, moved}
+  let downReq=null;   // touch: a finger just went down, the drag starts next frame if it's on a piece
   let W=0,Hh=0,dpr=1,mouse=null,lastNow=performance.now(),start=0,raf=0,running=false;
   let leaving=null;   // {id, at, back: {at} while zooming back out, stay: last time the button was hovered}
   const zoomCta=document.getElementById("zoomCta");   // GET THE BOOK, bottom right: always there once the nav is (stays while a piece is zoomed in)
@@ -558,20 +560,56 @@ const Hero = (()=>{
       chs.forEach((ch,i)=>{const A=alphaFor(idx++);if(A>0){ctx.globalAlpha*=A;glyph(ch,x,L.y,L,color,font);ctx.globalAlpha/=A}x+=step(i)})
     }
   }
-  // each letter is drawn once, large (GLYPH_R x its size), into its own small image, and that image is then only moved
+  // each letter is drawn once into its own small image, and that image is then only moved
   // and scaled with the piece: live canvas text is re-fitted to the pixel grid every frame, so moving small text
   // jittered. (Until the font has loaded, plain text is drawn and nothing is cached.)
-  const GLYPH_R=4,glyphs=new Map();
+  // The image is drawn at (about) the size it will appear on screen (its resolution follows the current drawing scale,
+  // in steps of ~9%), so it's never shrunk much: shrinking a much larger image (phones, where the circle is small and
+  // the screen dense) skipped pixels and made the letters shimmer as they moved
+  const glyphs=new Map();
+  // (at twice the on-screen size: halving is a clean, even shrink on every browser, and keeps the font's own Regular
+  //  weight; at exactly on-screen size the shifting between pixels blurred the letters, so they looked Medium)
+  const drawScale=()=>{const m=ctx.getTransform(),s=Math.hypot(m.a,m.b)||1;return 2*Math.pow(2,Math.round(Math.log2(s)*8)/8)};
+  // Proto Mono letters are drawn as vector shapes from the font's own outlines (PROTO_PATHS, fonts/proto-mono-regular-
+  // paths.js): exactly the Regular weight at any size, nothing re-fitted to the pixel grid and no image to blur, so no
+  // jitter and no heavier look on phones. (Other fonts, like the credit's, still use the images below.)
+  const PP=window.PROTO_PATHS,pathCache=new Map();
+  let PP_MID=.35;   // baseline below the text's middle, in sizes (measured from the loaded font below, as canvas "middle" text had it)
+  if(document.fonts)document.fonts.load(`400 40px "Proto Mono"`).then(()=>{const k=document.createElement("canvas").getContext("2d");k.font=`400 40px ${TITLE}`;
+    k.textBaseline="alphabetic";const a1=k.measureText("H").actualBoundingBoxAscent;k.textBaseline="middle";const a2=k.measureText("H").actualBoundingBoxAscent;
+    if(a1&&isFinite(a1-a2))PP_MID=(a1-a2)/40});
+  const glyphPath=ch=>{if(!PP||!PP.g[ch])return null;let p=pathCache.get(ch);if(!p){p=new Path2D(PP.g[ch][1]);pathCache.set(ch,p)}return p};
+  function vecGlyph(ch,x,y,size,color){const p=glyphPath(ch);if(!p)return false;if(ch===" ")return true;
+    const k=size/PP.upm;ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.fillStyle=color;ctx.fill(p);ctx.restore();return true}
   function glyph(ch,x,y,L,color,font){
-    const f=`${L.w||400} ${L.s}px ${font}`,key=f+"|"+color+"|"+ch;let g=glyphs.get(key);
+    if(font===TITLE&&(L.w||400)===400&&vecGlyph(ch,x,y,L.s,color))return;
+    const f=`${L.w||400} ${L.s}px ${font}`,R=drawScale(),key=f+"|"+color+"|"+ch+"|"+R;let g=glyphs.get(key);
     if(!g){
       if(document.fonts&&!document.fonts.check(f)){ctx.fillText(ch,x,y);return}
-      const R=GLYPH_R,pad=Math.ceil(L.s*.5),c=document.createElement("canvas"),k=c.getContext("2d");
-      c.width=Math.ceil((L.s*1.2+2*pad)*R);c.height=Math.ceil((L.s*1.6+2*pad)*R);
+      if(glyphs.size>3000)glyphs.clear();
+      const pad=Math.ceil(L.s*.5),c=document.createElement("canvas"),k=c.getContext("2d");
+      c.width=Math.max(1,Math.ceil((L.s*1.2+2*pad)*R));c.height=Math.max(1,Math.ceil((L.s*1.6+2*pad)*R));
       k.scale(R,R);k.font=f;k.fillStyle=color;k.textBaseline="alphabetic";k.fillText(ch,pad,pad+L.s*1.1);
       g={c,ox:pad,oy:pad+L.s*1.1};glyphs.set(key,g)}
-    const q=ctx.imageSmoothingQuality;ctx.imageSmoothingQuality="high";   // (a smooth downscale keeps the font's own weight)
-    ctx.drawImage(g.c,x-g.ox,y-g.oy,g.c.width/GLYPH_R,g.c.height/GLYPH_R);ctx.imageSmoothingQuality=q
+    const q=ctx.imageSmoothingQuality;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(g.c,x-g.ox,y-g.oy,g.c.width/R,g.c.height/R);ctx.imageSmoothingQuality=q
+  }
+  // a whole line of text drawn the same way (the chapter names on the pieces in the alternate look), centered on x, y
+  function textImg(txt,x,y,size,color,font){
+    if(font===TITLE&&PP&&[...txt].every(c=>PP.g[c])){   // vector letters (see vecGlyph), centered like the old "middle" baseline text
+      const k=size/PP.upm,ls=-.05*size,chs=[...txt],w=chs.reduce((a,c)=>a+PP.g[c][0]*k+ls,0);
+      const by=y+PP_MID*size;let cx=x-w/2;for(const c of chs){vecGlyph(c,cx,by,size,color);cx+=PP.g[c][0]*k+ls}return}
+    const f=`400 ${size}px ${font}`,R=drawScale(),key="T|"+f+"|"+color+"|"+txt+"|"+R;let g=glyphs.get(key);
+    if(!g){
+      if(document.fonts&&!document.fonts.check(f)){ctx.font=f;ctx.letterSpacing=`${-.05*size}px`;ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(txt,x,y);ctx.letterSpacing="0px";ctx.textAlign="start";ctx.textBaseline="alphabetic";return}
+      if(glyphs.size>3000)glyphs.clear();
+      const c=document.createElement("canvas"),k0=c.getContext("2d");k0.font=f;k0.letterSpacing=`${-.05*size}px`;
+      const w=k0.measureText(txt).width,pad=Math.ceil(size*.5);
+      c.width=Math.max(1,Math.ceil((w+2*pad)*R));c.height=Math.max(1,Math.ceil((size*1.4+2*pad)*R));
+      const k=c.getContext("2d");k.scale(R,R);k.font=f;k.letterSpacing=`${-.05*size}px`;k.fillStyle=color;k.textBaseline="middle";k.textAlign="center";
+      k.fillText(txt,pad+w/2,pad+size*.7);g={c,ox:pad+w/2,oy:pad+size*.7};glyphs.set(key,g)}
+    const q=ctx.imageSmoothingQuality;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(g.c,x-g.ox,y-g.oy,g.c.width/R,g.c.height/R);ctx.imageSmoothingQuality=q
   }
 
   function frame(t){
@@ -634,14 +672,20 @@ const Hero = (()=>{
     // clicking a piece: everything but that piece (the other pieces as they drop, all labels and boxes, the menu, REPLAY)
     // fades out together, on one curve (LEAVE_FADE ms from the click)
     const bP=backP(now),bT=backTxt(now);   // zooming back out (no fly-through): everything runs back to the tower
-    const outP=leaving?eIO(prog(now,leaving.at,LEAVE_FADE))*(1-bP):0;
-    const fadeOther=p=>leaving&&leaving.id!==p.id?1-outP:1;
+    // (no fly-through: opening is the zoom-back-out played forward: everything else fades out WHILE the camera zooms in,
+    //  one BACK_D ms move on the same eIO curve; with the fly-through, the fade came first and the zoom after it)
+    const openP=leaving?(FLY_THROUGH?eIO(prog(now,leaving.at,LEAVE_FADE)):eIO(prog(now,leaving.at,BACK_D))):0;
+    const outP=openP*(1-bP);
+    // (no fly-through: nothing on the canvas fades on a click: the other pieces, their lines and boxes, the names on them
+    //  all just zoom with the camera like the grid; only the nav and the wordmark fade, see navOut)
+    const fadeOther=p=>leaving&&leaving.id!==p.id&&FLY_THROUGH?1-outP:1;
     // then the clicked piece turns flat and zooms in to the middle of the screen, and its chapter name appears on it
     // (starts with the drop, so falling and zooming are one move; turning flat uses the same easing as the tower build)
     // the zoom waits until everything else has faded out (LEAVE_FADE ms after the click)
-    const zoomAt=leaving?leaving.at+LEAVE_FADE:0,zoomP=leaving?eSoft(prog(now,zoomAt,T.leaveZoom))*(1-bP):0;
+    // zoomAt: the moment the name / description timings count from (the zoom's "start" T.leaveZoom before it ends)
+    const zoomAt=leaving?(FLY_THROUGH?leaving.at+LEAVE_FADE:leaving.at+BACK_D-T.leaveZoom):0,zoomP=leaving?(FLY_THROUGH?eSoft(prog(now,zoomAt,T.leaveZoom)):openP)*(1-bP):0;
     // every label and box fades, except the clicked piece's own (wide screens): that one stays, zooming with the camera
-    const labFade=p=>leaving&&leaving.id===p.id&&!narrow?1-eIO(clamp((flyP-.7)/.28)):1-outP;   // (it goes under the color at the very end)
+    const labFade=p=>leaving&&leaving.id===p.id&&!narrow?1-eIO(clamp((flyP-.7)/.28)):FLY_THROUGH?1-outP:1;   // (it goes under the color at the very end)
     const flyP=leaving&&FLY_THROUGH?prog(now,leaving.at+leaveAt(),T.leaveFly):0;   // flying through the piece: 0..1
     // camera zoom: the whole scene (pieces and grid) scales up around the clicked piece, which glides to the middle;
     // zoom = Zend^progress, so it feels like a steady push in. screen point P -> Cam + Z·(P − F)
@@ -650,7 +694,7 @@ const Hero = (()=>{
       const a=lp.k*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a),F=proj(cen[0]*ca-cen[1]*sa+ls.dx*ls.o,cen[0]*sa+cen[1]*ca+ls.dy*ls.o,ls.z);
       // then, after the hold, the camera flies on through the piece (accelerating, like moving toward it) until its
       // color fills the whole screen (FLY_Z = how much further it zooms by the end)
-      const Zend=.6*Math.min(W,Hh)/(R*S*(1+HOVER_GROW)*ls.ts),Z=Math.pow(Zend,zoomP)*Math.pow(FLY_Z,(Math.exp(FLY_EASE*flyP)-1)/(Math.exp(FLY_EASE)-1));   // (creeps in, then speeds up exponentially)
+      const lk=1+HOVER_GROW*eIO(clamp(lp.s2||0)),Zend=.7*Math.min(W,Hh)/(R*S*lk*ls.ts),Z=Math.pow(Zend,zoomP)*Math.pow(FLY_Z,(Math.exp(FLY_EASE*flyP)-1)/(Math.exp(FLY_EASE)-1));   // (creeps in, then speeds up exponentially)
       // as it zooms in it floats around more and more (a slow drift that grows from nothing at the click to LEAVE_DRIFT px)
       const el=(now-zoomAt)/1000,da=LEAVE_DRIFT*Math.min(1,Math.min(W,Hh)/900)*eIO(clamp((now-zoomAt)/(T.leaveZoom+T.leaveHold)))*(1-bP);   // (smaller on small screens, so the piece stays inside the margins)
       // (two slow waves per axis, so the path is broad and smooth and doesn't repeat; each starts at 0)
@@ -660,7 +704,7 @@ const Hero = (()=>{
       // (cen, a point average) leans toward the curved side, so aiming at it left the piece off center (badly on phones)
       const ro=outline.map(([x,y])=>[x*ca-y*sa,x*sa+y*ca]),xs=ro.map(q=>q[0]),ys=ro.map(q=>q[1]);
       const bx=(Math.min(...xs)+Math.max(...xs))/2-(cen[0]*ca-cen[1]*sa),by=(Math.min(...ys)+Math.max(...ys))/2-(cen[0]*sa+cen[1]*ca);
-      const kz=S*(1+HOVER_GROW)*ls.ts*Z;
+      const kz=S*lk*ls.ts*Z;   // (the clicked piece keeps its hover size)
       cam={F,Z,C:[lerp(F[0],W/2-kz*bx,zoomP),lerp(F[1],Hh/2-kz*by,zoomP)],d:[ddx,ddy]}}   // (zooms to the middle of the screen)   // (the drift moves only the piece, not the camera: the grid just zooms)
     const camPt=([x,y])=>cam?[cam.C[0]+cam.Z*(x-cam.F[0]),cam.C[1]+cam.Z*(y-cam.F[1])]:[x,y];
     // background grid (zooms with the camera): 1 px lines, snapped to whole canvas pixels
@@ -701,7 +745,8 @@ const Hero = (()=>{
         if(inPoly(mouse,poly)||inPoly(mouse,poly.map(q=>[q[0],q[1]+sh]))){hov=p;break}}
     }
     // dragging: the dragged piece stays the hovered one wherever the cursor goes; while a box is dragged no piece reacts
-    if(drag&&(!live||narrow||reduce||!mouse))drag=null;
+    if(downReq){if(hov&&!drag&&live&&!reduce)drag={p:hov,k:"p",x0:downReq.x0,y0:downReq.y0,moved:false};downReq=null}   // touch: start the drag now
+    if(drag&&(!live||reduce||!mouse||(narrow&&drag.k!=="p")))drag=null;   // (pieces can be dragged in the alternate look too, e.g. on phones)
     if(drag)hov=drag.k==="p"?drag.p:null;
     // sticky pieces: from the point where the cursor first touches a piece, the piece is pulled after the cursor
     // (rubber band, eased off toward PSTICK.max px) and stays hovered while held; once the cursor is more than
@@ -709,7 +754,7 @@ const Hero = (()=>{
     for(const p of pieces){let tx=0,ty=0;p.qx=p.qx||0;p.qy=p.qy||0;p.qvx=p.qvx||0;p.qvy=p.qvy||0;
       const ok=live&&!narrow&&!reduce&&!!mouse;
       if(!p.pst&&ok&&hov===p){p.pst=true;p.gx=mouse[0]-p.qx;p.gy=mouse[1]-p.qy}
-      if(drag&&drag.k==="p"&&drag.p===p){p.pst=true;const dx=mouse[0]-p.gx,dy=mouse[1]-p.gy,d=Math.hypot(dx,dy),M=PSTICK.max*DRAG_MORE,m=M*Math.tanh(d*PSTICK.pull/M);tx=d?dx/d*m:0;ty=d?dy/d*m:0}
+      if(drag&&drag.k==="p"&&drag.p===p){if(!p.pst){p.gx=mouse[0]-p.qx;p.gy=mouse[1]-p.qy}p.pst=true;const dx=mouse[0]-p.gx,dy=mouse[1]-p.gy,d=Math.hypot(dx,dy),M=PSTICK.max*DRAG_MORE,m=M*Math.tanh(d*PSTICK.pull/M);tx=d?dx/d*m:0;ty=d?dy/d*m:0}
       else if(p.pst){if(!ok||(hov&&hov!==p))p.pst=false;
         else{const dx=mouse[0]-p.gx,dy=mouse[1]-p.gy,d=Math.hypot(dx,dy);
           if(d>PSTICK.detach)p.pst=false;
@@ -751,7 +796,19 @@ const Hero = (()=>{
     for(const p of pieces){const clicked=!!leaving&&leaving.id===p.id&&!leaving.back;   // (zooming back out: it turns back into the 3D view)
       const on=clicked||(live&&!narrow&&(hov===p||p.focus||p.menuHov)),   // (menuHov: its chapter is hovered in the sidebar)
       w=TURN_EASE,h=Math.min(dt,.05);
-      p.hv=(p.hv||0)+(w*w*((on?1:0)-p.h)-2*w*(p.hv||0))*h;p.h+=p.hv*h}   // critically damped: soft start, long soft finish, both ways
+      p.hv=(p.hv||0)+(w*w*((on?1:0)-p.h)-2*w*(p.hv||0))*h;p.h+=p.hv*h;
+      // the hover shrink (HOVER_GROW) has its own spring: a hovered piece shrinks as it turns flat; a clicked one keeps
+      // whatever size it had at the click (shrunk if it was hovered, full size from a tap or the keyboard) and the camera
+      // zooms in on it as it is
+      // zooming back out: its size eases back to normal on the zoom's own curve (its own spring was much quicker than the
+      // zoom, so the piece visibly jumped in size before it started turning back)
+      // (a click that comes before the hover has finished, e.g. a tap or the keyboard, waits: leaving.pend, below)
+      // (the zoom starts once the hover is mostly there, CLICK_AFTER; the last bit of the turn and shrink carries on into it)
+      if(clicked&&(leaving.pend||leaving.grow)){p.sv=(p.sv||0)+(w*w*(1-(p.s2||0))-2*w*(p.sv||0))*h;p.s2=(p.s2||0)+p.sv*h;leaving.s2=p.s2;
+        if(leaving.pend&&p.s2>CLICK_AFTER&&p.h>CLICK_AFTER){leaving.pend=false;leaving.grow=true;leaving.at=now}}   // the click's move starts now
+      else if(clicked){p.sv=0;leaving.s2=p.s2||0}
+      else if(leaving&&leaving.id===p.id&&leaving.back){p.sv=0;p.s2=(leaving.s2||0)*(1-bP)}
+      else{p.sv=(p.sv||0)+(w*w*((on?1:0)-(p.s2||0))-2*w*(p.sv||0))*h;p.s2=(p.s2||0)+p.sv*h}}   // critically damped: soft start, long soft finish, both ways
 
     // pieces, lowest and furthest back first
     // (replay: hidden while rewinding; they fade in once the circle has turned flat, flatAt)
@@ -769,15 +826,16 @@ const Hero = (()=>{
       let alpha=s.al*fadeOther(p);if(alpha<=0)continue;
       const fadeA=alpha<.999?alpha:1;if(fadeA<1){layerOn();alpha=1}   // fading: draw solid on its own layer (see layerOn)
       // (the other pieces don't fall away any more: they just fade out where they are, with everything else)
-      const hv=leaving&&leaving.id===p.id?Math.max(eIO(clamp(p.h)),zoomP):eIO(clamp(p.h)),fillC=hv>0?mix(p.fill,p.stroke,.3*hv):p.fill,sideC=hv>0?mix(p.side,p.stroke,.3*hv):p.side;
+      const hv=leaving&&leaving.id===p.id?Math.max(eIO(clamp(p.h)),zoomP):eIO(clamp(p.h)),HOVER_FILL=0,fillC=hv>0&&HOVER_FILL?mix(p.fill,p.stroke,HOVER_FILL*hv):p.fill,sideC=hv>0&&HOVER_FILL?mix(p.side,p.stroke,HOVER_FILL*hv):p.side;   // (HOVER_FILL: how much deeper a hovered / clicked piece fills; was .3, now 0: it keeps its own colors)
       const local=()=>{ctx.scale(pulse,pulse);ctx.translate(s.dx*s.o,s.dy*s.o);
         const c0=s.dx*200,c1=s.dy*200;ctx.translate(c0,c1);ctx.rotate(s.rot*Math.PI/180);ctx.scale(s.sc,s.sc);ctx.translate(-c0,-c1)};
       // hover: the piece turns back to flat (facing the viewer) and grows, pivoting around its own middle so it stays in place
       const ca=Math.cos(p.k*Math.PI/2),sa=Math.sin(p.k*Math.PI/2);
-      const Cx=cen[0]*ca-cen[1]*sa+s.dx*s.o,Cy=cen[0]*sa+cen[1]*ca+s.dy*s.o;let [Ax,Ay]=camPt(proj(Cx,Cy,s.z));{const [fx,fy]=floatOf(p,t);Ax+=fx;Ay+=fy}if(cam&&leaving&&leaving.id===p.id){Ax+=cam.d[0];Ay+=cam.d[1]}
+      const Cx=cen[0]*ca-cen[1]*sa+s.dx*s.o,Cy=cen[0]*sa+cen[1]*ca+s.dy*s.o;let [Ax,Ay]=camPt(proj(Cx,Cy,s.z));{const [fx,fy]=floatOf(p,t),fz=cam?cam.Z:1;Ax+=fx*fz;Ay+=fy*fz}   // (the drift zooms with the camera too)if(cam&&leaving&&leaving.id===p.id){Ax+=cam.d[0];Ay+=cam.d[1]}
       if(lz){Ax=lz.C[0]+lz.Z*(Ax-lz.F[0]);Ay=lz.C[1]+lz.Z*(Ay-lz.F[1])}
-      let g=(1+HOVER_GROW*hv)*s.ts*(cam?cam.Z:1)*(lz?lz.Z:1);   // every piece scales with the camera zoom (and the logo grow)
-      const gh=1+HOVER_GROW*hv,thh=th*(1-hv),phh=ph*(1-hv),sTh=Math.sin(thh),cTh=Math.cos(thh),sPh=Math.sin(phh),cPh=Math.cos(phh);
+      const shr=eIO(clamp(p.s2||0));   // the hover shrink (not on a clicked piece)
+      let g=(1+HOVER_GROW*shr)*s.ts*(cam?cam.Z:1)*(lz?lz.Z:1);   // every piece scales with the camera zoom (and the logo grow)
+      const gh=1+HOVER_GROW*shr,thh=th*(1-hv),phh=ph*(1-hv),sTh=Math.sin(thh),cTh=Math.cos(thh),sPh=Math.sin(phh),cPh=Math.cos(phh);
       const ma=S*g*cPh,mc=-S*g*sPh,mb=S*g*cTh*sPh,md=S*g*cTh*cPh,me=Ax-(ma*Cx+mc*Cy),mf0=Ay-(mb*Cx+md*Cy);
       const planeP=z=>[ma*dpr,mb*dpr,mc*dpr,md*dpr,me*dpr,(mf0-S*gh*(cam?cam.Z:1)*sTh*(z-s.z))*dpr];   // thickness isn't affected by the tower scale
       p.face=planeP(s.z);p.faceS=S*g*Math.hypot(cPh,cTh*sPh);   // top face (and how much it scales text along its length), for the narrow-screen label
@@ -812,13 +870,20 @@ const Hero = (()=>{
           // drawn in the piece's own (tilted) top-face plane, so the text lies on the face at the same angle as the shape
           if(!p.face){p.box=null;continue}
           // constant on-screen size: it doesn't grow when the piece turns flat on hover (or shrink with the piece)
-          const fs=Math.max(12,24*S)*Math.hypot(cP,cT*sP)/p.faceS;
-          ctx.setTransform(...p.face);ctx.font=`400 ${fs}px ${TITLE}`;   // Proto Mono Regular
-          ctx.letterSpacing=`${-.05*fs}px`;ctx.fillStyle=p.ink;ctx.textBaseline="middle";ctx.textAlign="center";
-          const nm=CHAPTERS[p.id].name,dyc=0;
-          ctx.globalAlpha=lp*labFade(p)*(1-eIO(clamp(p.h)));   // the name fades away as the clicked piece turns flat
-          ctx.fillText(nm,p.faceC[0],p.faceC[1]+dyc);   // name only, no chapter number
-          ctx.letterSpacing="0px";ctx.textAlign="start";ctx.textBaseline="alphabetic";ctx.globalAlpha=1;p.box=null;continue;
+          const fs=Math.max(12,24*S)*Math.hypot(cP,cT*sP)/p.faceS*(cam?cam.Z:1);   // (zooms with the camera when a piece is clicked)
+          ctx.setTransform(...p.face);   // Proto Mono Regular
+          const nm=CHAPTERS[p.id].name;
+          // the other pieces' names fade out on a click (the same ALT_NAMES_IN fade they came in with) and fade back in as
+          // the zoom back out ends
+          let oN=1;if(leaving&&leaving.id!==p.id){const o=eIO(prog(now,leaving.at,ALT_NAMES_IN)),
+            b=leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5+BACK_D-ALT_NAMES_IN,ALT_NAMES_IN)):0;oN=1-o*(1-b)}
+          // the clicked piece's own name: gone while it's turned (it fades as it turns flat), and on the way back it fades
+          // in together with the others, at the end of the zoom back out (not as soon as the piece starts turning back)
+          let hN=1-eIO(clamp(p.h));if(leaving&&leaving.id===p.id)hN=leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5+BACK_D-ALT_NAMES_IN,ALT_NAMES_IN)):Math.min(hN,1-eIO(clamp(p.h)));
+          ctx.globalAlpha=lp*labFade(p)*oN*hN;   // the name fades away as the clicked piece turns flat
+          // name only, no chapter number; drawn once into an image and moved with the piece (live text shimmered while moving)
+          textImg(nm,p.faceC[0],p.faceC[1],fs,p.ink,TITLE);
+          ctx.globalAlpha=1;p.box=null;continue;
         }
         // hover: the label line gets longer (f) and the text moves outward with it, at its normal size
         const f=1+LABEL_GROW*eIO(clamp(p.h));
@@ -831,10 +896,13 @@ const Hero = (()=>{
         // the clicked piece's label stays while the camera zooms in: its box zooms with the scene (like the grid), its line
         // runs from the (drifting) piece's edge to it, and its dots keep blinking
         let zk=1;
+        // (zooming: the camera scales everything, the drift included, so it's magnified like the rest of the scene)
         if(cam&&leaving&&leaving.id===p.id){zk=cam.Z;
           let [,y]=camPt([ax0,ay]);y+=cam.d[1];
           if(p.hitPoly){let y0=1e9,y1=-1e9;for(const q of p.hitPoly){if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}const m=(y1-y0)*.25;y=Math.min(y1-m,Math.max(y0+m,y))}
           ay=y;ax=p.ext?p.ext[1]+16*zk:ax;[col,cay]=camPt([col,cay])}
+        else if(cam){zk=cam.Z;   // the other pieces' labels zoom with the camera too (their line still starts 16 px, zoomed, from the piece)
+          const q=camPt([ax0,ay]);ay=q[1];ax=p.ext?(p.right?p.ext[1]:p.ext[0])+sg*16*zk:q[0];[col,cay]=camPt([col,cay])}
         screen();ctx.globalAlpha=labFade(p);ctx.fillStyle=p.lineC;   // dots: halfway between the piece's fill and stroke
         dotK=zk;dotLine(ax,ay,col,cay,lp,p.order*5+1,t,Math.round(S*130/9));dotK=1;   // dot count from the resting length (hover just spreads them)
         
@@ -969,7 +1037,7 @@ const Hero = (()=>{
     sideEl.classList.toggle("on",t>T.logo);
     // clicking a piece: the menu goes away (slides out / rolls up and fades, with its tab and the narrow-screen logo button);
     // only how it looks: the tower doesn't move, and the menu's open/closed setting is kept for when you come back
-    const navOut=leaving?eIO(prog(performance.now(),leaving.at,LEAVE_FADE))*(1-backP(performance.now())):0;
+    const navOut=leaving?eIO(prog(performance.now(),leaving.at,FLY_THROUGH?LEAVE_FADE:BACK_D))*(1-backP(performance.now())):0;
     sideEl.style.opacity=navOut?1-navOut:"";menuBtn.style.opacity=navOut?1-navOut:"";replayBtn.style.opacity=navOut?1-navOut:"";
     if(topLogoEl){topLogoEl.classList.toggle("gone",t<T.logo);topLogoEl.style.opacity=navOut?1-navOut:""}   // the logo: with the buttons
     if(cornerEl){cornerEl.classList.toggle("gone",t<T.logo);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
@@ -993,10 +1061,13 @@ const Hero = (()=>{
   // drag: press on a piece (or a box that's stuck to the cursor) and move; the canvas keeps the pointer until release,
   // so the drag carries on outside it. A drag that moved doesn't count as a click (doesn't open the chapter)
   cv.addEventListener("pointerdown",e=>{dragClick=false;if(e.button!==0||drag)return;mouse=pos(e);
-    const p=hov||pieces.find(q=>q.stuck);if(!p)return;
+    const p=hov||pieces.find(q=>q.stuck);
+    // touch (phones): there's no hover before the finger lands, so which piece is under it is only known next frame
+    if(!p){if(e.pointerType!=="mouse"){downReq={x0:e.clientX,y0:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch(_){}}return}
     drag={p,k:hov?"p":"b",x0:e.clientX,y0:e.clientY,moved:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
   cv.addEventListener("pointermove",e=>{if(drag&&!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>5)drag.moved=true});
-  const endDrag=e=>{if(!drag)return;dragClick=drag.moved;drag=null;try{cv.releasePointerCapture(e.pointerId)}catch(_){}
+  const endDrag=e=>{if(e.pointerType!=="mouse"){downReq=null;mouse=null}   // (a finger that lifts leaves no hover behind)
+    if(!drag)return;dragClick=drag.moved;drag=null;try{cv.releasePointerCapture(e.pointerId)}catch(_){}
     const r=cv.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)mouse=null};
   cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);
   cv.addEventListener("click",e=>{
@@ -1036,7 +1107,10 @@ const Hero = (()=>{
   const flyColor=p=>mix(p.fill,p.stroke,.3);   // the clicked piece's face color (its hovered fill)
   function leave(id){
     if(leaving)return;
-    leaving={id,at:performance.now()};
+    // the click's move only starts once the piece is fully in its hover state (turned flat and shrunk): if it isn't yet
+    // (a tap, the keyboard, a quick click), it finishes the hover first (pend; the frame starts the move when it's done)
+    const q=pieces.find(r=>r.id===id),ready=FLY_THROUGH||(q&&(q.s2||0)>CLICK_AFTER&&q.h>CLICK_AFTER);
+    leaving=ready?{id,at:performance.now()}:{id,at:Infinity,pend:true};
     const p=pieces.find(q=>q.id===id);
     // drop + turn/zoom together, name, fly through it, then go (the chapter page starts in the piece's color and fades in)
     if(FLY_THROUGH)setTimeout(()=>{pendingFlash=p?flyColor(p):null;location.hash=id},leaveAt()+T.leaveFly);

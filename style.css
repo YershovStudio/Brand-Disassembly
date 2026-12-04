@@ -45,7 +45,7 @@ button{font:inherit}
 html.home-on,html.home-on body{height:100%;overflow:hidden;overscroll-behavior:none}
 html.home-on body{position:fixed;inset:0;min-height:0}
 /* the animation fills the screen; once the sidebar slides in, script.js re-centers it in the space to its right */
-#hero{position:absolute;top:0;left:0;width:100%;height:100%;display:block;touch-action:manipulation}   /* the grid is drawn in this canvas (script.js) */
+#hero{position:absolute;top:0;left:0;width:100%;height:100%;display:block;touch-action:none}   /* (none: a finger dragging a piece isn't taken over by the browser as a pan / zoom) */   /* the grid is drawn in this canvas (script.js) */
 /* caption boxes' text beside the tower: real text over the canvas, moved by script.js (capText) */
 .cap-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .cap{position:absolute;left:0;top:0;transform-origin:0 0;white-space:pre;font-family:"Proto Mono",var(--mono);font-weight:400;font-size:14px;line-height:17px;letter-spacing:-.05em;will-change:transform,opacity}
