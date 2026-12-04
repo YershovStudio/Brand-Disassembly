@@ -1,6 +1,17 @@
+@font-face{
+  font-family:"Proto Mono";
+  src:url("fonts/ProtoMono-Regular.ttf") format("truetype");
+  font-weight:400;font-style:normal;font-display:swap;
+}
+@font-face{
+  font-family:"Proto Mono";
+  src:url("fonts/ProtoMono-Medium.ttf") format("truetype");
+  font-weight:500;font-style:normal;font-display:swap;
+}
 :root{
   --bg:#fdfcf7;
   --ink:#5f5e5b;
+  --brand-grey:#85837e;   /* logo wordmark and sidebar section titles + their lines */
   --body:#66645f;
   --line:#9d9b97;
   --faint:#b3b0aa;
@@ -22,26 +33,162 @@ a{color:inherit}
 button{font:inherit}
 .view{display:none}
 .view.on{display:block}
+/* nothing on a chapter page may stick out past the screen's right edge: on phones that made the browser widen the whole
+   page, and the home page came back drawn for that wider page (too big, shifted right) */
+#chapter{overflow-x:clip}
 
 /* ───────────── HOME ───────────── */
-#home{position:relative;height:100vh;height:100dvh;min-height:520px;overflow:hidden}
+#home{position:relative;height:100vh;height:100dvh;min-height:520px;overflow:hidden;background:var(--bg);--side:264px;--side-bg:var(--bg)}
 #home.on{display:block}
-#hero{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+/* the animation fills the screen; once the sidebar slides in, script.js re-centers it in the space to its right */
+#hero{position:absolute;top:0;left:0;width:100%;height:100%;display:block;touch-action:manipulation}   /* the grid is drawn in this canvas (script.js) */
+/* caption boxes' text beside the tower: real text over the canvas, moved by script.js (capText) */
+.cap-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.cap{position:absolute;left:0;top:0;transform-origin:0 0;white-space:pre;font-family:"Proto Mono",var(--mono);font-weight:400;font-size:14px;line-height:17px;letter-spacing:-.05em;will-change:transform,opacity}
+.cap span{white-space:pre}
+.cap .bar{display:inline-block;height:12px;vertical-align:calc(.35em - 6px);background:linear-gradient(currentColor,currentColor) center/.75px 100% no-repeat}
 
 /* links behind the tower pieces: hidden, but reachable by keyboard / screen readers */
 .sr-only,.hero-nav a{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-.skip{position:absolute;right:clamp(14px,3vw,32px);bottom:clamp(14px,3vw,28px);
-  font-family:var(--mono);font-size:13px;letter-spacing:2px;color:var(--faint);
-  background:none;border:0;padding:12px 6px;cursor:pointer;transition:color .2s,opacity .4s}
-.skip:hover,.skip:focus-visible{color:var(--ink)}
-.skip:focus-visible{outline:1.5px solid var(--line);outline-offset:2px;border-radius:4px}
-.skip.gone{opacity:0;pointer-events:none}
+/* replay: outlined like GET THE BOOK, in light grey; bottom right, shown once the tower is done */
+.replay{position:absolute;right:clamp(14px,3vw,32px);bottom:clamp(14px,3vw,28px);z-index:1;
+  padding:8px 11px;background:none;border:1.5px solid var(--faint);border-radius:6px;cursor:pointer;   /* same size as the bottom-left buttons */
+  color:var(--faint);font-family:"Proto Mono",var(--mono);font-size:12px;letter-spacing:-.05em;
+  transition:opacity .6s ease,background .2s,color .2s,border-color .2s}
+.replay:hover,.replay:focus-visible{background:var(--faint);color:#fff}
+.replay:focus-visible{outline:1.5px solid var(--line);outline-offset:2px}
+.replay.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+
+/* bottom left: ABOUT (outlined in grey, like REPLAY) and GET THE BOOK (its blue button style); shown with the tower */
+.corner{position:absolute;left:clamp(14px,3vw,32px);bottom:clamp(14px,3vw,28px);z-index:1;display:flex;gap:8px;transition:opacity .6s ease}
+.corner.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+.corner .side-cta{padding:8px 11px;font-size:12px}   /* same size as ABOUT, POSTER and REPLAY */
+.corner-btn{display:block;padding:8px 11px;border:1.5px solid var(--faint);border-radius:6px;text-decoration:none;
+  color:var(--faint);font-family:"Proto Mono",var(--mono);font-size:12px;letter-spacing:-.05em;transition:background .2s,color .2s}
+.corner-btn:hover,.corner-btn:focus-visible{background:var(--faint);color:#fff}
+.corner a:focus-visible{outline:1.5px solid var(--line);outline-offset:2px}
+/* top left: the logo, like the chapter pages' top bar; shown with the buttons */
+.top-logo{position:absolute;z-index:2;left:clamp(14px,3vw,32px);top:clamp(14px,3vw,28px);display:flex;align-items:center;gap:10px;
+  white-space:nowrap;text-decoration:none;color:var(--brand-grey);font-size:14px;transition:opacity .6s ease}
+.top-logo span{font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em}
+.top-logo:hover{color:#2f2e2c}
+.top-logo:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
+.top-logo.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+/* alternate look (#home.alt, set by script.js when the names are on the pieces): ABOUT, POSTER, GET THE BOOK and REPLAY
+   move into a hamburger menu at the top right (the logo is top left; same corner distance as the bottom buttons); the menu drops down under it */
+.burger,.burger-menu{display:none}
+#home.alt #corner,#home.alt #replay{display:none}
+#home.alt .burger{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;position:absolute;z-index:3;
+  right:clamp(14px,3vw,32px);top:clamp(14px,3vw,28px);width:34px;height:34px;padding:0;box-sizing:border-box;cursor:pointer;
+  background:var(--bg);border:1.5px solid var(--faint);border-radius:6px;transition:opacity .6s ease,background .2s}
+#home.alt .burger.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+.burger i{display:block;width:14px;height:1.5px;background:var(--faint);border-radius:1px;transition:transform .3s ease,opacity .2s,background .2s}
+#home.alt .burger:hover,#home.alt .burger:focus-visible,#home.alt .burger.open{background:var(--faint)}
+.burger:hover i,.burger:focus-visible i,.burger.open i{background:#fff}
+.burger.open i:nth-child(1){transform:translateY(5.5px) rotate(45deg)}   /* turns into an × while open */
+.burger.open i:nth-child(2){opacity:0}
+.burger.open i:nth-child(3){transform:translateY(-5.5px) rotate(-45deg)}
+.burger:focus-visible{outline:1.5px solid var(--line);outline-offset:2px}
+#home.alt .burger-menu{display:flex;flex-direction:column;align-items:stretch;gap:8px;position:absolute;z-index:3;
+  right:clamp(14px,3vw,32px);top:calc(clamp(14px,3vw,28px) + 42px);
+  opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .25s ease,transform .25s ease,visibility 0s .25s}
+#home.alt .burger-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s ease,transform .25s ease}
+.burger-menu .corner-btn,.burger-menu .side-cta{text-align:left;background:var(--bg);font-family:"Proto Mono",var(--mono);font-size:12px;letter-spacing:-.05em;padding:8px 11px;cursor:pointer}
+.burger-menu .side-cta{background:hsl(200 25% 97%)}
+.burger-menu .corner-btn:hover,.burger-menu .corner-btn:focus-visible{background:var(--faint);color:#fff}
+
+/* the sidebar menu and the narrow-screen menu button are hidden for now (ABOUT / GET THE BOOK sit bottom left instead) */
+.sidebar,#home.narrow .menu-btn{display:none!important}
+
+/* ── sidebar (home page) ── */
+/* a panel sized to its content, attached to the left edge and centered vertically; right corners rounded */
+.sidebar{position:absolute;top:0;left:0;bottom:0;margin:auto 0;height:fit-content;width:var(--side);background:var(--side-bg);z-index:2;
+  border-radius:0 12px 12px 0;transform:translateX(-100%)}   /* off screen until script.js slides it in */
+.side-in{display:flex;flex-direction:column;height:100%;max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box;padding:16px 24px 24px;
+  opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}
+.sidebar.on .side-in{opacity:1;visibility:visible;transition:opacity .9s ease}
+/* collapse tab, attached to the outside of the right edge; stays visible at the screen edge when collapsed */
+.side-toggle{position:absolute;top:calc(50% - 36px);right:-24px;width:24px;height:72px;padding:0;display:flex;align-items:center;justify-content:center;
+  background:none;border:0;color:var(--faint);cursor:pointer;
+  opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s,color .2s}
+.sidebar.on .side-toggle{opacity:1;visibility:visible;transition:opacity .9s ease,color .2s}
+.side-toggle:hover,.side-toggle:focus-visible{color:var(--brand-grey)}
+.side-toggle:focus-visible{outline:1.5px solid var(--line);outline-offset:2px;border-radius:0 6px 6px 0}
+/* edge line + tab outline, one path; x=0.5 is the sidebar's last pixel column */
+.side-edge{position:absolute;top:0;left:calc(100% - 1px);width:26px;height:100%;overflow:visible;pointer-events:none;
+  opacity:0;transition:opacity .9s ease}
+.sidebar.on .side-edge{opacity:1}
+.tab-fill{fill:var(--side-bg)}
+.tab-line{fill:none;stroke:var(--ghost);stroke-width:1.5}   /* width set by buildEdge() to match how the boxes' borders render */
+.side-toggle .tab-icon{position:relative;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s ease}
+.sidebar.collapsed .side-toggle .tab-icon{transform:rotate(180deg)}
+.sidebar.collapsed .side-in{visibility:hidden;transition:visibility 0s .45s}
+/* contents centered vertically when there's room; when the panel is too short they start at the top and scroll
+   (justify-content:center would push the logo up out of view) */
+.side-in>:first-child{margin-top:auto}
+.side-in>:last-child{margin-bottom:auto}
+.side-logo{display:flex;align-items:center;gap:10px;white-space:nowrap;min-height:31px;margin-bottom:16px;text-decoration:none;color:var(--brand-grey);font-size:14px}
+/* light grey dividers between the sections */
+/* CHAPTERS and MORE each sit in a soft cream box */
+/* the menu's plain text (section titles, descriptions, empty space) keeps the normal arrow, not the text cursor */
+.sidebar,.menu-btn{cursor:default;-webkit-user-select:none;user-select:none}
+.side-group{margin-bottom:14px;padding:12px 14px 12px;background:var(--bg);border:1.5px solid var(--ghost);border-radius:8px}
+.side-foot{}   /* GET THE BOOK sits right under MORE, full width, same 14 px gap as between the boxes */
+.side-h{display:block;margin:0 0 8px;font-family:"Proto Mono",var(--mono);font-weight:400;font-size:12px;letter-spacing:-.05em;color:var(--brand-grey)}
+.side-h::after{content:"";display:block;margin-top:6px;height:0;border-top:1.5px solid var(--ghost)}   /* divider under the title: drawn as a border, exactly like the box outline */
+.side-nav a{display:flex;align-items:center;gap:10px;padding:6px 0;text-decoration:none;color:var(--line);
+  font-family:"Proto Mono",var(--mono);font-size:14px;letter-spacing:-.05em;transition:color .2s}
+.side-nav a:hover,.side-nav a:focus-visible{color:var(--brand-grey)}
+.side-nav i{width:8px;height:8px;border-radius:50%;flex:none}
+/* chapter links: dot | name, with the chapter's description under the name */
+.side-nav a.side-ch{color:var(--brand-grey);display:grid;grid-template-columns:8px 1fr;column-gap:10px;row-gap:3px;align-items:center;padding:7px 0}
+.side-nav a.side-ch+a.side-ch{margin-top:10px}   /* extra room between chapters */
+/* hovering a chapter: an outline in its color draws itself around it (clockwise from the top left), and undraws on leave */
+.side-nav a.side-ch{position:relative}
+.ch-line{position:absolute;top:0;left:-8px;width:calc(100% + 16px);height:100%;overflow:visible;pointer-events:none}
+.ch-line rect{x:.75px;y:.75px;width:calc(100% - 1.5px);height:calc(100% - 1.5px);rx:8px;fill:none;stroke:var(--c,var(--ghost));stroke-width:1.5;
+  stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset 1.2s cubic-bezier(.3,0,.02,1)}
+.side-nav a.side-ch:hover .ch-line rect,.side-nav a.side-ch:focus-visible .ch-line rect{stroke-dashoffset:0}
+.side-desc{grid-column:2;font-family:var(--sans);font-size:12.5px;line-height:1.3;letter-spacing:0;color:var(--line);text-transform:none}
+.side-nav i.ring{box-sizing:border-box;border:1.2px solid var(--line);background:transparent;transition:background .2s,border-color .2s}   /* MORE items: outline-only bullet, same size as the chapter dots */
+.side-nav a:hover i.ring,.side-nav a:focus-visible i.ring{background:var(--brand-grey);border-color:var(--brand-grey)}   /* fills in on hover */
+.side-cta{display:block;text-align:center;padding:11px 12px;background:hsl(200 25% 97%);border:1.5px solid hsl(200 25% 78%);border-radius:6px;   /* light blue fill, same blue darker for the outline */
+  
+  text-decoration:none;color:var(--ink);font-family:"Proto Mono",var(--mono);font-size:14px;letter-spacing:-.05em;
+  transition:background .5s cubic-bezier(.45,0,.35,1),border-color .5s cubic-bezier(.45,0,.35,1),box-shadow .5s cubic-bezier(.45,0,.35,1)}
+.side-cta:hover,.side-cta:focus-visible{background:hsl(200 45% 92%);border-color:hsl(200 50% 72%);box-shadow:0 0 16px 3px hsl(200 60% 75% / .55)}   /* the same look as its one-time glow (ctaGlow) */
+.sidebar a:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
+/* wide screens: a free-standing panel (not attached to the left edge, see script.js), one outline all the way around it (drawn inside it, so the panel's size and grid fit don't change) */
+#home:not(.narrow) .sidebar{background:none;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--ghost)}   /* no fill: just the outline around everything */
+#home:not(.narrow) .side-in{padding:12px}   /* the outline close around the content */
+#home:not(.narrow) .side-logo{margin-bottom:12px}   /* (gap under the logo = gap above it) */
+/* ── narrow screens (#home.narrow, set by script.js below 1150 px): logo button + drop-down menu ── */
+.menu-btn{display:none}
+#home.narrow .menu-btn{display:flex;position:absolute;z-index:3;align-items:center;gap:10px;padding:0 14px;box-sizing:border-box;
+  background:var(--bg);border:1.5px solid var(--ghost);border-radius:8px;cursor:pointer;   /* same frame as the menu sections */
+  color:var(--brand-grey);font-size:14px;white-space:nowrap;
+  opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
+#home.narrow .menu-btn.on{opacity:1;visibility:visible;transition:opacity .6s ease}
+#home.narrow .menu-btn:focus-visible{outline:1.5px solid var(--line);outline-offset:2px}
+.menu-btn span{font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em}
+.menu-caret{fill:none;stroke:var(--faint);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s ease}
+.menu-btn.open .menu-caret{transform:rotate(180deg)}
+/* the menu itself: a framed box under the button (no side tab, no drawn outline, its own logo hidden: the button shows it) */
+#home.narrow .sidebar{border:1.5px solid var(--ghost);border-radius:8px}
+#home.narrow .side-toggle,#home.narrow .side-edge,#home.narrow .side-logo{display:none}
+#home.narrow .side-in{padding-top:6px}
+/* open: button and menu read as ONE frame — the button loses its bottom corners and line, the menu its top ones */
+#home.narrow .menu-btn.joined{border-radius:8px 8px 0 0;border-bottom-color:transparent}
+#home.narrow .sidebar.joined{border-top:0;border-radius:0 0 8px 8px}
+
+/* logo wordmark (home page and chapter top bar): Proto Mono Regular, tracking -50 */
+.side-logo span,.home-link span{font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em}
 
 /* ───────────── CHAPTER ───────────── */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;
   padding:14px clamp(16px,4vw,48px);font-family:var(--mono);letter-spacing:2px;font-size:14px;color:var(--line)}
-.home-link{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.home-link{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--brand-grey)}
 .home-link:hover{color:#2f2e2c}
 .chap-nav{display:flex;gap:6px}
 .chap-nav a{text-decoration:none;padding:6px 10px;border:1.5px solid transparent;border-radius:6px;color:var(--faint)}
@@ -117,4 +264,37 @@ button{font:inherit}
   .num span{width:24px;height:24px;font-size:13px}
   .stack::before{left:6px}
   .block h2{font-size:20px}
+  /* the chapter band and the big chapter line fit a phone's width */
+  .band-inner{gap:12px}
+  .lead{flex-basis:20px}
+  .numeral{font-size:60px;letter-spacing:-3px}
+  .band h1{font-size:clamp(22px,7vw,34px);letter-spacing:2px;overflow-wrap:anywhere}
+  .chline{font-size:clamp(20px,6.5vw,30px);letter-spacing:3px;gap:12px;margin:26px 0 36px}
+  .chline::before{flex-basis:20px}
+  .topbar{gap:10px}
 }
+
+/* arriving on a chapter page by flying through its piece: a full-screen layer in the piece's color that fades out */
+.fly-flash{position:fixed;inset:0;z-index:100;pointer-events:none;opacity:1;transition:opacity .7s cubic-bezier(.45,0,.2,1)}
+.fly-flash.out{opacity:0}
+
+/* the wordmark BRAND [DIS]ASSEMBLY: tighter kerning inside the square brackets (same amount as on the piece, BRACKET_KERN) */
+.br-o,.br-c{font-weight:inherit}
+.br-o{margin-right:-.15em;margin-left:-.25em}   /* (left: a narrower word space between BRAND and [DIS]ASSEMBLY) */
+.br-c{margin-left:-.15em}
+
+/* the home logo was clicked: the sidebar eases out instead of vanishing at once (script.js) */
+.sidebar.easing{transition:transform .7s cubic-bezier(.45,0,.2,1),opacity .5s ease}
+
+/* once the tower is built, each chapter's outline in the sidebar runs one lap (draws itself around, then follows its own
+   tail off), one after the other: script.js adds .lap */
+.side-nav a.side-ch.lap .ch-line rect{animation:chLap 1.6s cubic-bezier(.45,0,.35,1) both}
+@keyframes chLap{0%{stroke-dashoffset:100}50%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
+
+/* after the chapter laps: each MORE bullet fills in and empties again, in turn (.pulse) */
+.side-nav i.ring.pulse{animation:ringPulse .75s cubic-bezier(.45,0,.35,1) both}
+@keyframes ringPulse{0%,100%{background:transparent;border-color:var(--line)}45%,55%{background:var(--brand-grey);border-color:var(--brand-grey)}}
+/* and then GET THE BOOK glows once in its own blue (.glow) */
+.side-cta.glow{animation:ctaGlow 1.9s cubic-bezier(.45,0,.35,1) both}
+@keyframes ctaGlow{0%,100%{box-shadow:0 0 0 0 hsl(200 60% 75% / 0);background:hsl(200 25% 97%);border-color:hsl(200 25% 78%)}
+  45%,55%{box-shadow:0 0 16px 3px hsl(200 60% 75% / .55);background:hsl(200 45% 92%);border-color:hsl(200 50% 72%)}}

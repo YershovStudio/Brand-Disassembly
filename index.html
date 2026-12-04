@@ -7,7 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="preload" href="fonts/ProtoMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/ProtoMono-Medium.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
 
@@ -16,6 +18,8 @@
   <h1 class="sr-only">Brand [Dis]assembly — an interactive guide to designing a brand, by Oleg Yershov</h1>
   <!-- the animated title + 3D chapter tower (drawn by script.js) -->
   <canvas id="hero" aria-hidden="true"></canvas>
+  <!-- the caption boxes' text (real text, positioned by script.js over the boxes drawn in the canvas) -->
+  <div class="cap-layer" id="capLayer" aria-hidden="true"></div>
   <!-- real links behind the tower pieces, for keyboard and screen readers -->
   <nav class="hero-nav" aria-label="Book chapters">
     <a href="#strategy" data-id="strategy">Chapter 01: Strategy</a>
@@ -23,15 +27,58 @@
     <a href="#visuals" data-id="visuals">Chapter 03: Visuals</a>
     <a href="#application" data-id="application">Chapter 04: Application</a>
   </nav>
-  <button class="skip" id="skip" type="button">SKIP INTRO →</button>
+  <!-- top left: the logo (clicking it replays the build: the circle grows out of it, like the chapter pages' logo) -->
+  <a class="top-logo gone" id="topLogo" href="#" aria-label="Brand [Dis]assembly, replay">
+    <svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg>
+    <span>BRAND <b class="br-o">[</b>DIS<b class="br-c">]</b>ASSEMBLY</span>
+  </a>
+  <button class="replay gone" id="replay" type="button">REPLAY ↺</button>
+  <!-- bottom left: ABOUT + GET THE BOOK (the sidebar menu is hidden for now) -->
+  <nav class="corner gone" id="corner" aria-label="More"><a class="corner-btn" href="#about">ABOUT</a><a class="corner-btn" href="#poster">POSTER</a><a class="side-cta" href="#get">GET THE BOOK →</a></nav>
+  <!-- alternate look (names on the pieces): the four buttons move into a hamburger menu at the top left -->
+  <button class="burger gone" id="burger" type="button" aria-controls="burgerMenu" aria-expanded="false" aria-label="Open menu"><i></i><i></i><i></i></button>
+  <nav class="burger-menu" id="burgerMenu" aria-label="Menu"><a class="corner-btn" href="#about">ABOUT</a><a class="corner-btn" href="#poster">POSTER</a><a class="side-cta" href="#get">GET THE BOOK →</a><button class="corner-btn" id="burgerReplay" type="button">REPLAY ↺</button></nav>
+  <!-- narrow screens (< 1150 px): framed logo button at the top left; clicking it drops the menu down underneath -->
+  <button class="menu-btn" id="menuBtn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
+    <svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg>
+    <span>BRAND <b class="br-o">[</b>DIS<b class="br-c">]</b>ASSEMBLY</span>
+    <svg class="menu-caret" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 5.5 L5.8 8.9 Q8 11.4 10.2 8.9 L13.5 5.5"/></svg>
+  </button>
+  <!-- left sidebar: white column, always there; its contents fade in once the intro has finished.
+       Pages other than the chapters don't exist yet: their links are placeholders (see PLACEHOLDER_PAGES in script.js). -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-in">
+      <a class="side-logo" href="#" aria-label="Brand [Dis]assembly, home">
+        <svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg>
+        <span>BRAND <b class="br-o">[</b>DIS<b class="br-c">]</b>ASSEMBLY</span>
+      </a>
+      <nav class="side-nav" aria-label="Site">
+        <div class="side-group">
+          <p class="side-h">CHAPTERS</p>
+          <a href="#strategy"><i style="background:var(--orange)"></i>STRATEGY</a>
+          <a href="#language"><i style="background:var(--green)"></i>LANGUAGE</a>
+          <a href="#visuals"><i style="background:var(--yellow)"></i>VISUALS</a>
+          <a href="#application"><i style="background:var(--purple)"></i>APPLICATION</a>
+        </div>
+        <div class="side-group">
+          <p class="side-h">MORE</p>
+          <a href="#book"><i class="ring"></i>THE BOOK</a>
+          <a href="#examples"><i class="ring"></i>EXAMPLES</a>
+          <a href="#poster"><i class="ring"></i>POSTER</a>
+          <a href="#about"><i class="ring"></i>ABOUT</a>
+        </div>
+      </nav>
+      <div class="side-foot"><a class="side-cta" href="#get">GET THE BOOK →</a></div>
+    </div>
+  </aside>
 </main>
 
 <!-- ═════════ CHAPTER ═════════ -->
 <div id="chapter" class="view">
   <header class="topbar">
     <a class="home-link" href="#" aria-label="Back to the circle">
-      <svg width="26" height="26" viewBox="-500 -500 1000 1000" id="mini"></svg>
-      <span>BRAND [DIS]ASSEMBLY</span>
+      <svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" id="mini"></svg>
+      <span>BRAND <b class="br-o">[</b>DIS<b class="br-c">]</b>ASSEMBLY</span>
     </a>
     <nav class="chap-nav" id="chapNav"></nav>
   </header>
@@ -56,6 +103,6 @@
   </div>
 </div>
 
-<script src="script.js"></script>
+<script src="script.js?v=147"></script>
 </body>
 </html>
