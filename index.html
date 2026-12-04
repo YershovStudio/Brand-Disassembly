@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="preload" href="fonts/ProtoMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=76">
+<link rel="stylesheet" href="style.css?v=79">
 </head>
 <body>
 
@@ -38,6 +38,8 @@
        clicking it slides ABOUT, POSTER, GET THE BOOK out in a row to its right (#burgerMenu). The wordmark sits alone
        at the bottom left (#altMark; clicking it replays) -->
   <button class="burger gone" id="burger" type="button" aria-controls="burgerMenu" aria-expanded="false" aria-label="Open menu"><i></i><i></i><i></i></button>
+  <!-- bottom right: GET THE BOOK, always there once the nav is (also while a piece is zoomed in) -->
+  <a class="side-cta lined zoom-cta gone" id="zoomCta" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a>
   <div class="alt-bar gone" id="altBar">
     <svg class="bar-line" aria-hidden="true"><rect/></svg>
     <div class="bar-clip"><button class="alt-logo" id="altLogo" type="button" aria-controls="burgerMenu" aria-expanded="false" aria-label="Menu"><svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg><svg class="logo-caret" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 5.5 L5.8 8.9 Q8 11.4 10.2 8.9 L13.5 5.5"/></svg></button>
@@ -109,6 +111,6 @@
   </div>
 </div>
 
-<script src="script.js?v=204"></script>
+<script src="script.js?v=210"></script>
 </body>
 </html>

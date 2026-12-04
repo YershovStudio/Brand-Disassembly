@@ -8,6 +8,7 @@ const CHAPTERS = {
   strategy: {
     n:"01", name:"STRATEGY", color:"var(--orange)",
     desc:"Decide what the brand stands for and who it’s for.",
+    short:"Decide what it stands for.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"IDENTIFY THE\nPURPOSE", line:"CH.01: START",
     blocks:[
       {h:"THE PROBLEM", p:[
@@ -26,6 +27,7 @@ const CHAPTERS = {
   language: {
     n:"02", name:"LANGUAGE", color:"var(--green)",
     desc:"Give it a voice, message, name, and a line people remember.",
+    short:"Give it a voice and a name.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"FIND THE\nVOICE", line:"CH.02: SPEAK",
     blocks:[
       {h:"THE NAME",    p:[], ph:true},
@@ -36,6 +38,7 @@ const CHAPTERS = {
   visuals: {
     n:"03", name:"VISUALS", color:"var(--yellow)",
     desc:"Give the brand a look that is recognizable at a glance.",
+    short:"Give it a recognizable look.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"BUILD THE\nLOOK", line:"CH.03: SEE",
     blocks:[
       {h:"THE MARK",  p:[], ph:true},
@@ -46,6 +49,7 @@ const CHAPTERS = {
   application: {
     n:"04", name:"APPLICATION", color:"var(--purple)",
     desc:"Put the system to work everywhere people meet the brand.",
+    short:"Put it to work everywhere.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"PUT IT TO\nWORK", line:"CH.04: USE",
     blocks:[
       {h:"THE TOUCHPOINTS", p:[], ph:true},
@@ -281,6 +285,15 @@ const Hero = (()=>{
   const BOX_GROW=.12;
   const TURN_EASE=8;   // how quickly a hovered piece turns flat and back (lower = slower, softer)
   const LEAVE_DRIFT=48;   // px: how far the clicked piece floats around while it zooms in (grows from 0)
+  // the fly-through into the chapter page is switched off for now (all its code is still there: set this to true to bring it
+  // back). Instead the zoomed-in piece holds with its name, description and a GET THE BOOK button under them, until it's
+  // clicked again (or Esc), or ZOOM_STAY ms after everything has appeared (counted again after the button is hovered);
+  // then the text and button fade (BACK_TXT ms) and the camera zooms back out to the tower while everything else fades
+  // back in (BACK_D ms)
+  const FLY_THROUGH=false,ZOOM_STAY=1000,BACK_TXT=300,BACK_D=1100;
+  const backP=now=>leaving&&leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5,BACK_D)):0;   // 0..1: zooming back out
+  const backTxt=now=>leaving&&leaving.back?1-eIO(prog(now,leaving.back.at,BACK_TXT)):1;   // the text and button fading
+  const zoomBack=()=>{if(leaving&&!FLY_THROUGH&&!leaving.back)leaving.back={at:performance.now()}};
   const LEAVE_FADE=450;   // ms: how long everything but the clicked piece takes to fade out
   const FLY_Z=16,FLY_EASE=7.5;   // FLY_EASE: the fly-through's speed grows exponentially at this rate (higher = slower start, harder rush at the end)   // how much further the camera zooms while flying through a clicked piece
   const BOX_EASE=5.5;
@@ -464,7 +477,9 @@ const Hero = (()=>{
   // state
   let drag=null,dragClick=false;   // drag: {p, k:"p" (piece) or "b" (its box), x0, y0, moved}
   let W=0,Hh=0,dpr=1,mouse=null,lastNow=performance.now(),start=0,raf=0,running=false;
-  let leaving=null;   // {id, at}
+  let leaving=null;   // {id, at, back: {at} while zooming back out, stay: last time the button was hovered}
+  const zoomCta=document.getElementById("zoomCta");   // GET THE BOOK, bottom right: always there once the nav is (stays while a piece is zoomed in)
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")zoomBack()});
   const GRID_IN=1400;   // ms: how long the grid takes to spread out from the center
   const GRID_COLOR="rgba(179,176,170,.09)";   // faint grid lines
   // caption boxes beside the tower: styled exactly like the menu sections (fixed px sizes, like the menu)
@@ -618,15 +633,16 @@ const Hero = (()=>{
     const dropP=p=>leaving&&leaving.id!==p.id?clamp(prog(now,leaving.at+p.order*60,T.leaveDrop))**2:0;
     // clicking a piece: everything but that piece (the other pieces as they drop, all labels and boxes, the menu, REPLAY)
     // fades out together, on one curve (LEAVE_FADE ms from the click)
-    const outP=leaving?eIO(prog(now,leaving.at,LEAVE_FADE)):0;
+    const bP=backP(now),bT=backTxt(now);   // zooming back out (no fly-through): everything runs back to the tower
+    const outP=leaving?eIO(prog(now,leaving.at,LEAVE_FADE))*(1-bP):0;
     const fadeOther=p=>leaving&&leaving.id!==p.id?1-outP:1;
     // then the clicked piece turns flat and zooms in to the middle of the screen, and its chapter name appears on it
     // (starts with the drop, so falling and zooming are one move; turning flat uses the same easing as the tower build)
     // the zoom waits until everything else has faded out (LEAVE_FADE ms after the click)
-    const zoomAt=leaving?leaving.at+LEAVE_FADE:0,zoomP=leaving?eSoft(prog(now,zoomAt,T.leaveZoom)):0;
+    const zoomAt=leaving?leaving.at+LEAVE_FADE:0,zoomP=leaving?eSoft(prog(now,zoomAt,T.leaveZoom))*(1-bP):0;
     // every label and box fades, except the clicked piece's own (wide screens): that one stays, zooming with the camera
     const labFade=p=>leaving&&leaving.id===p.id&&!narrow?1-eIO(clamp((flyP-.7)/.28)):1-outP;   // (it goes under the color at the very end)
-    const flyP=leaving?prog(now,leaving.at+leaveAt(),T.leaveFly):0;   // flying through the piece: 0..1
+    const flyP=leaving&&FLY_THROUGH?prog(now,leaving.at+leaveAt(),T.leaveFly):0;   // flying through the piece: 0..1
     // camera zoom: the whole scene (pieces and grid) scales up around the clicked piece, which glides to the middle;
     // zoom = Zend^progress, so it feels like a steady push in. screen point P -> Cam + Z·(P − F)
     let cam=null;
@@ -636,7 +652,7 @@ const Hero = (()=>{
       // color fills the whole screen (FLY_Z = how much further it zooms by the end)
       const Zend=.6*Math.min(W,Hh)/(R*S*(1+HOVER_GROW)*ls.ts),Z=Math.pow(Zend,zoomP)*Math.pow(FLY_Z,(Math.exp(FLY_EASE*flyP)-1)/(Math.exp(FLY_EASE)-1));   // (creeps in, then speeds up exponentially)
       // as it zooms in it floats around more and more (a slow drift that grows from nothing at the click to LEAVE_DRIFT px)
-      const el=(now-zoomAt)/1000,da=LEAVE_DRIFT*Math.min(1,Math.min(W,Hh)/900)*eIO(clamp((now-zoomAt)/(T.leaveZoom+T.leaveHold)));   // (smaller on small screens, so the piece stays inside the margins)
+      const el=(now-zoomAt)/1000,da=LEAVE_DRIFT*Math.min(1,Math.min(W,Hh)/900)*eIO(clamp((now-zoomAt)/(T.leaveZoom+T.leaveHold)))*(1-bP);   // (smaller on small screens, so the piece stays inside the margins)
       // (two slow waves per axis, so the path is broad and smooth and doesn't repeat; each starts at 0)
       const w=(T1,T2,ph)=>.7*Math.sin(2*Math.PI*el/T1+ph)-.7*Math.sin(ph)+.3*Math.sin(2*Math.PI*el/T2);
       const ddx=da*w(4.6,2.9,0),ddy=da*.8*w(3.7,2.3,.8);
@@ -732,7 +748,7 @@ const Hero = (()=>{
     // narrow screens: no hover effect; a piece only turns flat once it's clicked (then its chapter opens)
     // the clicked piece carries on turning flat at the hover's own speed (so a quick click still finishes the turn first,
     // instead of waiting for the slow zoom)
-    for(const p of pieces){const clicked=!!leaving&&leaving.id===p.id;
+    for(const p of pieces){const clicked=!!leaving&&leaving.id===p.id&&!leaving.back;   // (zooming back out: it turns back into the 3D view)
       const on=clicked||(live&&!narrow&&(hov===p||p.focus||p.menuHov)),   // (menuHov: its chapter is hovered in the sidebar)
       w=TURN_EASE,h=Math.min(dt,.05);
       p.hv=(p.hv||0)+(w*w*((on?1:0)-p.h)-2*w*(p.hv||0))*h;p.h+=p.hv*h}   // critically damped: soft start, long soft finish, both ways
@@ -857,7 +873,7 @@ const Hero = (()=>{
     // the clicked, zoomed-in piece: its chapter name fades in in the middle of it, holds and fades out, then the
     // chapter's description does the same (T.nameAt / T.descAt ...), then the camera flies through
     if(leaving){const p=pieces.find(q=>q.id===leaving.id),inOut=(at,hold)=>eOut(prog(now,zoomAt+at,T.capIn))*(1-eIO(prog(now,zoomAt+at+T.capIn+hold,T.capOut)));
-      const nA=inOut(T.nameAt,T.nameHold),dT=now-(zoomAt+T.descAt),dA=dT>0?1-eIO(prog(now,zoomAt+T.descAt+T.descType+T.descHold,T.capOut)):0;   // dA: the description's fade-out (it types in letter by letter, below)
+      const nA=inOut(T.nameAt,T.nameHold)*bT,dT=now-(zoomAt+T.descAt),dA=(dT>0?(FLY_THROUGH?1-eIO(prog(now,zoomAt+T.descAt+T.descType+T.descHold,T.capOut)):1):0)*bT;   // (no fly-through: the description stays until zooming back out)   // dA: the description's fade-out (it types in letter by letter, below)
       if(p&&p.hitPoly&&nA+dA>0){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [x,y] of p.hitPoly){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
         // the text is drawn once into images (sized from the piece's width the first time) and then only moved and scaled
         // with the piece: drawing it fresh each frame at a slightly different size and spot made the letters snap and jitter
@@ -873,9 +889,16 @@ const Hero = (()=>{
             const sx=ln.xs[i],sw=ln.xs[i+1]-sx;ctx.globalAlpha=a;
             ctx.drawImage(img,sx*R,0,sw*R,img.height,(lx+sx*k)*dpr,ly*dpr,sw*k*dpr,h*dpr)}
           j++});}   // (+1 for the space the line break took)
-        ctx.globalAlpha=1}
+        ctx.globalAlpha=1;
+        // no fly-through: the hold lasts ZOOM_STAY ms after the description has typed in (counted again after the
+        // bottom-right GET THE BOOK button was last hovered), then it zooms back out
+        if(!FLY_THROUGH){const revAt=zoomAt+T.descAt+L.n*T.descStep+T.descFade;   // (when this description has finished typing)
+          if(zoomCta&&zoomCta.matches(":hover"))leaving.stay=now;
+          if(!leaving.back&&now>Math.max(revAt+T.capIn,leaving.stay||0)+ZOOM_STAY)zoomBack()}}
       // the last stretch of the fly-through: the piece's color covers the whole screen (no edges left showing)
-      if(p&&flyP>.7){screen();ctx.globalAlpha=eIO(clamp((flyP-.7)/.28));ctx.fillStyle=flyColor(p);ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1}}
+      if(p&&flyP>.7){screen();ctx.globalAlpha=eIO(clamp((flyP-.7)/.28));ctx.fillStyle=flyColor(p);ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1}
+      // zoomed all the way back out: back to the normal tower
+      if(leaving.back&&bP>=1)leaving=null}
   }
 
   const replayBtn=document.getElementById("replay"),cornerEl=document.getElementById("corner"),topLogoEl=document.getElementById("topLogo"),burgerEl=document.getElementById("burger"),homeEl=document.getElementById("home");
@@ -946,11 +969,12 @@ const Hero = (()=>{
     sideEl.classList.toggle("on",t>T.logo);
     // clicking a piece: the menu goes away (slides out / rolls up and fades, with its tab and the narrow-screen logo button);
     // only how it looks: the tower doesn't move, and the menu's open/closed setting is kept for when you come back
-    const navOut=leaving?eIO(prog(performance.now(),leaving.at,LEAVE_FADE)):0;
+    const navOut=leaving?eIO(prog(performance.now(),leaving.at,LEAVE_FADE))*(1-backP(performance.now())):0;
     sideEl.style.opacity=navOut?1-navOut:"";menuBtn.style.opacity=navOut?1-navOut:"";replayBtn.style.opacity=navOut?1-navOut:"";
     if(topLogoEl){topLogoEl.classList.toggle("gone",t<T.logo);topLogoEl.style.opacity=navOut?1-navOut:""}   // the logo: with the buttons
     if(cornerEl){cornerEl.classList.toggle("gone",t<T.logo);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
     if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
+    if(zoomCta)zoomCta.classList.toggle("gone",t<T.logo);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click
     for(const id of ["altBar","altMark"]){const el=document.getElementById(id);el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut?1-navOut:""}   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
     if(burgerEl){burgerEl.classList.toggle("gone",t<T.logo);burgerEl.style.opacity=navOut?1-navOut:"";
       if(navOut||t<T.logo)document.dispatchEvent(new Event("burger-close"))}
@@ -977,6 +1001,7 @@ const Hero = (()=>{
   cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);
   cv.addEventListener("click",e=>{
     if(dragClick){dragClick=false;return}   // the end of a drag, not a click
+    if(leaving){zoomBack();return}   // a zoomed-in piece (no fly-through): clicking again zooms back out
     if(isNarrow()&&sideOpen){setOpen(false);return}   // narrow: a click outside the open menu just closes it
     if(document.getElementById("burgerMenu").classList.contains("open")){document.dispatchEvent(new Event("burger-close"));return}   // same for the hamburger menu
     mouse=pos(e);requestAnimationFrame(()=>{if(hov)leave(hov.id)})});
@@ -996,7 +1021,8 @@ const Hero = (()=>{
   // as the piece keeps growing). Name: Proto Mono Regular at 10% of the piece's width, one image.
   // Description: Proto Mono Regular at 40% of that, wrapped to 62% of the piece's width, one image per line, with the
   // x of each letter's edge (xs, so it can type in letter by letter) and the height of the middle of its capitals (mid)
-  const leaveText=(p,w0)=>{const res=dpr*2,fs=w0*.1,ds=fs*.4,lh=ds*1.35,c=CHAPTERS[p.id];
+  const ALT_DESC=.65;   // alternate look: the description at 65% of the name's size (40% on wide screens)
+  const leaveText=(p,w0)=>{const res=dpr*2,fs=w0*.1,ds=fs*(altLook?ALT_DESC:.4),lh=ds*1.35,c=CHAPTERS[p.id];   // (small screens: the short description, bigger)
     const line=(txt,font,size)=>{ctx.save();ctx.font=font;ctx.letterSpacing=`${-.05*size}px`;
       const tw=ctx.measureText(txt).width,capH=ctx.measureText("H").actualBoundingBoxAscent,pad=size*.4;
       const xs=[0];for(let i=1;i<txt.length;i++)xs.push(pad+ctx.measureText(txt.slice(0,i)).width);ctx.restore();
@@ -1005,15 +1031,15 @@ const Hero = (()=>{
       const c2=cv2.getContext("2d");c2.scale(res,res);c2.font=font;c2.letterSpacing=`${-.05*size}px`;c2.fillStyle=p.ink;c2.textBaseline="alphabetic";
       c2.fillText(txt,pad,pad+capH);return {img:cv2,xs,mid:pad+capH/2}};
     const nm=line(c.name,`400 ${fs}px ${TITLE}`,fs);
-    ctx.save();ctx.font=`400 ${ds}px ${TITLE}`;ctx.letterSpacing=`${-.05*ds}px`;const lines=wrap(c.desc,w0*.62);ctx.restore();
-    return {w0,res,lh,name:nm,desc:lines.map(l=>line(l,`400 ${ds}px ${TITLE}`,ds))}};
+    ctx.save();ctx.font=`400 ${ds}px ${TITLE}`;ctx.letterSpacing=`${-.05*ds}px`;const txt=altLook&&c.short?c.short:c.desc,lines=wrap(txt,w0*.62);ctx.restore();   // (small screens: the short version)
+    return {w0,res,lh,n:txt.length,name:nm,desc:lines.map(l=>line(l,`400 ${ds}px ${TITLE}`,ds))}};
   const flyColor=p=>mix(p.fill,p.stroke,.3);   // the clicked piece's face color (its hovered fill)
   function leave(id){
     if(leaving)return;
     leaving={id,at:performance.now()};
     const p=pieces.find(q=>q.id===id);
     // drop + turn/zoom together, name, fly through it, then go (the chapter page starts in the piece's color and fades in)
-    setTimeout(()=>{pendingFlash=p?flyColor(p):null;location.hash=id},leaveAt()+T.leaveFly);
+    if(FLY_THROUGH)setTimeout(()=>{pendingFlash=p?flyColor(p):null;location.hash=id},leaveAt()+T.leaveFly);
   }
 
   return {

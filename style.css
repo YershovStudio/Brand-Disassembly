@@ -125,7 +125,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .alt-mark span{font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em}
 .alt-mark:hover{color:var(--brand-grey)}
 .alt-mark:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
-#home:not(.alt) .alt-mark{left:clamp(14px,3vw,32px);translate:none}   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
+#home .alt-mark{left:clamp(14px,3vw,32px);translate:none;bottom:calc(clamp(14px,3vw,28px) + 9px)}   /* bottom left on every screen size, level with the middle of GET THE BOOK (bottom right) */   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
 #home .alt-bar.gone,#home .alt-mark.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 .alt-logo{display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;color:var(--brand-grey);cursor:pointer;transition:color .2s}
 .alt-logo:hover{color:#2f2e2c}
@@ -374,3 +374,11 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .side-cta.glow{animation:ctaGlow 1.9s cubic-bezier(.45,0,.35,1) both}
 @keyframes ctaGlow{0%,100%{box-shadow:0 0 0 0 transparent;background:var(--cta-fill);border-color:var(--cta-line)}
   45%,55%{box-shadow:0 0 16px 3px var(--cta-glow);background:var(--cta-fill-hi);border-color:var(--cta-line-hi)}}
+
+/* GET THE BOOK, bottom right on every screen size (same corner distance as the circle top left and the wordmark bottom
+   left); the menu's blue button style; appears with the nav (T.logo) and stays while a piece is zoomed in */
+#zoomCta{position:absolute;right:round(clamp(14px,3vw,32px),1px);bottom:round(clamp(14px,3vw,28px),1px);z-index:2;display:inline-block;
+  padding:8px 11px;font-size:12px;white-space:nowrap;--cta-line:hsl(200 25% 55%);--cta-line-hi:hsl(200 25% 55%);color:var(--cta-line);transition:opacity .6s ease,box-shadow .5s cubic-bezier(.45,0,.35,1)}
+#zoomCta.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+#zoomCta:hover,#zoomCta:focus-visible{background:var(--cta-fill);box-shadow:0 0 8px 1px var(--cta-glow)}
+#zoomCta .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}
