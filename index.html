@@ -8,14 +8,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="preload" href="fonts/ProtoMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="fonts/ProtoMono-Medium.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="style.css?v=76">
 </head>
 <body>
 
 <!-- ═════════ HOME ═════════ -->
 <main id="home" class="view">
-  <h1 class="sr-only">Brand [Dis]assembly — an interactive guide to designing a brand, by Oleg Yershov</h1>
+  <h1 class="sr-only">Brand [Dis]assembly — a beginner’s guide to designing a brand, by Oleg Yershov</h1>
   <!-- the animated title + 3D chapter tower (drawn by script.js) -->
   <canvas id="hero" aria-hidden="true"></canvas>
   <!-- the caption boxes' text (real text, positioned by script.js over the boxes drawn in the canvas) -->
@@ -34,10 +33,17 @@
   </a>
   <button class="replay gone" id="replay" type="button">REPLAY ↺</button>
   <!-- bottom left: ABOUT + GET THE BOOK (the sidebar menu is hidden for now) -->
-  <nav class="corner gone" id="corner" aria-label="More"><a class="side-cta cta-orange lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta lined" href="#get">GET THE BOOK →<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a></nav>
-  <!-- alternate look (names on the pieces): the four buttons move into a hamburger menu at the top left -->
+  <nav class="corner gone" id="corner" aria-label="More"><a class="side-cta cta-orange lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta lined" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a></nav>
+  <!-- alternate look (names on the pieces): the top-left logo is replaced by the mini circle + a caret (#altLogo);
+       clicking it slides ABOUT, POSTER, GET THE BOOK out in a row to its right (#burgerMenu). The wordmark sits alone
+       at the bottom left (#altMark; clicking it replays) -->
   <button class="burger gone" id="burger" type="button" aria-controls="burgerMenu" aria-expanded="false" aria-label="Open menu"><i></i><i></i><i></i></button>
-  <nav class="burger-menu" id="burgerMenu" aria-label="Menu"><a class="side-cta cta-orange lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta lined" href="#get">GET THE BOOK →<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a></nav>
+  <div class="alt-bar gone" id="altBar">
+    <svg class="bar-line" aria-hidden="true"><rect/></svg>
+    <div class="bar-clip"><button class="alt-logo" id="altLogo" type="button" aria-controls="burgerMenu" aria-expanded="false" aria-label="Menu"><svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg><svg class="logo-caret" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 5.5 L5.8 8.9 Q8 11.4 10.2 8.9 L13.5 5.5"/></svg></button>
+    <nav class="burger-menu" id="burgerMenu" aria-label="Menu"><a class="side-cta cta-orange lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta lined" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a></nav></div>
+  </div>
+  <a class="alt-mark gone" id="altMark" href="#" aria-label="Brand [Dis]assembly, replay"><span>BRAND <b class="br-o">[</b>DIS<b class="br-c">]</b>ASSEMBLY</span></a>
   <!-- narrow screens (< 1150 px): framed logo button at the top left; clicking it drops the menu down underneath -->
   <button class="menu-btn" id="menuBtn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
     <svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg>
@@ -103,6 +109,6 @@
   </div>
 </div>
 
-<script src="script.js?v=185"></script>
+<script src="script.js?v=204"></script>
 </body>
 </html>

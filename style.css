@@ -96,7 +96,49 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* alternate look (#home.alt, set by script.js when the names are on the pieces): ABOUT, POSTER, GET THE BOOK and REPLAY
    move into a hamburger menu at the top right (the logo is top left; same corner distance as the bottom buttons); the menu drops down under it */
 .burger,.burger-menu{display:none}
-#home.alt #corner,#home.alt #replay{display:none}
+#home.alt #replay{display:none}
+/* (the hamburger is switched off for now: in the alternate look the three bottom-left buttons stay at the bottom instead;
+   its code and markup are still there, so it can come back by deleting the next line) */
+#home.alt .burger{display:none!important}
+/* alternate look: the bottom-left buttons and the top-left logo are hidden. Top left (same spot): the mini circle with a
+   caret pointing right (#altLogo); clicking it slides ABOUT, POSTER, GET THE BOOK out in one row to its right, vertically
+   centered on it, 14 px apart (#burgerMenu); the caret turns to point left while open. Bottom left (same corner distance
+   as the buttons): the wordmark alone (#altMark; clicking it replays) */
+#home #corner,#home #topLogo{display:none}
+.alt-bar,.alt-mark{display:none}
+#home .alt-bar{display:block;position:absolute;z-index:3;left:clamp(14px,3vw,32px);top:clamp(14px,3vw,28px);left:round(clamp(14px,3vw,32px),1px);top:round(clamp(14px,3vw,28px),1px);transition:opacity .6s ease,width .4s cubic-bezier(.45,0,.35,1)}
+/* ...in an outline like the buttons' (1.5 px light grey, 6 px corners, off-white fill); while the menu is open the outline
+   widens to take in the three buttons (script.js sets the open width; closed it's just the circle + caret: 8 + 26 + 6 + 12 + 8 px + outline) */
+#home .alt-bar{--nav-grey:#cdcac4;box-sizing:border-box;width:63px;padding:7.35px 9.35px;background:var(--bg);border:0;border-radius:6px;position:absolute}
+/* (its position and widths are whole pixels, so the left and right sides of the outline render the same) */
+/* its outline is an SVG line (.bar-line), like the buttons' outlines: a CSS border is rounded down to whole screen pixels
+   (1.35 px came out as 1 px), so it looked thinner than the buttons inside it */
+/* the clipping (hiding the buttons beyond the outline while it's closed or widening) is done by an inner layer, .bar-clip,
+   stretched over the padding; the outline is outside it, on top, so the clip can never shave its right side */
+.bar-clip{display:flex;align-items:center;gap:14px;margin:-7.35px -9.35px;padding:7.35px 9.35px;overflow:hidden;border-radius:6px}
+.bar-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.bar-line rect{x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px;fill:none;stroke:var(--nav-grey);stroke-width:1.35}
+#home .alt-bar .burger-menu{flex:none}
+#home .alt-bar{transform-origin:0 0}   /* scaled down on small screens (script.js, fit()) */
+#home .alt-mark{display:block;position:absolute;z-index:2;left:50%;translate:-50% 0;bottom:clamp(14px,3vw,28px);white-space:nowrap;text-decoration:none;
+  --nav-grey:#cdcac4;color:var(--nav-grey);font-size:11px;transition:opacity .6s ease,color .2s}   /* the nav's light grey, centered at the bottom */
+.alt-mark span{font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em}
+.alt-mark:hover{color:var(--brand-grey)}
+.alt-mark:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
+#home:not(.alt) .alt-mark{left:clamp(14px,3vw,32px);translate:none}   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
+#home .alt-bar.gone,#home .alt-mark.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+.alt-logo{display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;color:var(--brand-grey);cursor:pointer;transition:color .2s}
+.alt-logo:hover{color:#2f2e2c}
+.alt-logo:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
+.logo-caret{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(-90deg);transition:transform .35s ease}
+.alt-logo.open .logo-caret{transform:rotate(90deg)}
+.alt-logo .logo-caret{stroke:var(--nav-grey)}   /* the caret: same light grey as the outline around it (its 1.8 in a 16-unit box drawn at 12 px = 1.35 px, like the outline) */
+/* the top-left nav's strokes are all 1.35 px: its outline, the caret and the three buttons' outlines in it (same as the chapter caption boxes) */
+.burger-menu .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}   /* the caret: same light grey as the outline around it */
+#home .burger-menu{display:flex;flex-direction:row;align-items:center;gap:14px;
+  opacity:0;visibility:hidden;transform:translateX(-8px);transition:opacity .25s ease,transform .25s ease,visibility 0s .25s}
+#home .burger-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s ease,transform .25s ease}
+.burger-menu .side-cta{white-space:nowrap}
 #home.alt .burger{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;position:absolute;z-index:3;
   right:clamp(14px,3vw,32px);top:clamp(14px,3vw,28px);width:34px;height:34px;padding:0;box-sizing:border-box;cursor:pointer;
   background:var(--bg);border:1.5px solid var(--faint);border-radius:6px;transition:opacity .6s ease,background .2s}
@@ -108,10 +150,6 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .burger.open i:nth-child(2){opacity:0}
 .burger.open i:nth-child(3){transform:translateY(-5.5px) rotate(-45deg)}
 .burger:focus-visible{outline:1.5px solid var(--line);outline-offset:2px}
-#home.alt .burger-menu{display:flex;flex-direction:column;align-items:stretch;gap:8px;position:absolute;z-index:3;
-  right:clamp(14px,3vw,32px);top:calc(clamp(14px,3vw,28px) + 42px);
-  opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .25s ease,transform .25s ease,visibility 0s .25s}
-#home.alt .burger-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s ease,transform .25s ease}
 .burger-menu .corner-btn,.burger-menu .side-cta{text-align:left;background:var(--bg);font-family:"Proto Mono",var(--mono);font-size:12px;letter-spacing:-.05em;padding:8px 11px;cursor:pointer}
 .burger-menu .side-cta{background:var(--cta-fill)}
 .burger-menu .cta-orange,.burger-menu .cta-green{background:var(--bg)}

@@ -114,11 +114,11 @@ const Hero = (()=>{
   const layerOff = a=>{ctx=MAIN;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=a;ctx.drawImage(ocv,0,0);ctx.restore()};
   const FONT = '"Share Tech Mono", ui-monospace, monospace';
   const GREY = "#b3b0aa";
-  // the words printed on the pieces: BRAND, [DIS], ASSEMBLY in Medium (w:500), tagline in Regular.
+  // the words printed on the pieces: BRAND, [DIS], ASSEMBLY and the tagline, all in Proto Mono Regular (w:400).
   // Tracking -50 (InDesign units) = letter spacing of -0.05 × font size, set as `ls` on each line.
   const TITLE = '"Proto Mono", ' + FONT;
   // canvas text doesn't trigger font downloads on its own: ask for it up front
-  try { document.fonts.load('400 40px "Proto Mono"'); document.fonts.load('500 40px "Proto Mono"'); } catch(e){}
+  try { document.fonts.load('400 40px "Proto Mono"'); } catch(e){}   // (only Proto Mono Regular is used now)
   const SANS = '"Jost", "Futura", "Century Gothic", sans-serif';
   const BODY = "#66645f";   // same as --body in style.css
   // break text into lines no wider than maxW (uses the current ctx.font)
@@ -160,13 +160,13 @@ const Hero = (()=>{
   // id = chapter key in CHAPTERS; order = position in the tower (0 = top)
   const pieces=[
    {id:"application",k:0,fill:"#f6eaf3",stroke:"#8b6fa8",ink:"#8b6fa8",dir:[-1,-1],rot:-14,order:3,right:true,
-    lines:[{t:"BRAND",x:-228,y:-218,s:44,ls:-2.2,w:500,al:"c"}]},
+    lines:[{t:"BRAND",x:-228,y:-218,s:44,ls:-2.2,w:400,al:"c"}]},
    {id:"strategy",k:1,fill:"#f8e3d5",stroke:"#c8693a",ink:"#c8693a",dir:[1,-1],rot:12,order:0,right:true,
-    lines:[{t:"[DIS]",x:236,y:-218,s:44,ls:-2.2,w:500,al:"c"}]},
+    lines:[{t:"[DIS]",x:236,y:-218,s:44,ls:-2.2,w:400,al:"c"}]},
    {id:"language",k:2,fill:"#f4f7ec",stroke:"#869f81",ink:"#7b9476",dir:[1,1],rot:-10,order:1,right:true,
-    lines:[{t:"ASSEMBLY",x:196,y:238,s:44,ls:-2.2,w:500,al:"c"}]},
+    lines:[{t:"ASSEMBLY",x:196,y:238,s:44,ls:-2.2,w:400,al:"c"}]},
    {id:"visuals",k:3,fill:"#fdf6e2",stroke:"#d9bb4f",ink:"#c2a434",dir:[-1,1],rot:14,order:2,right:true,
-    lines:[{t:"AN INTERACTIVE GUIDE TO",x:-32,y:48,s:20,ls:-1,al:"r"},
+    lines:[{t:"A BEGINNER’S GUIDE TO",x:-32,y:48,s:20,ls:-1,al:"r"},
            {t:"DESIGNING A BRAND",x:-32,y:74,s:20,ls:-1,al:"r"}]}
   ];
   pieces.forEach(p=>{p.side=mix(p.fill,p.stroke,.38);p.lineC=mix(p.fill,p.stroke,.5);p.h=0;p.focus=false;
@@ -200,6 +200,7 @@ const Hero = (()=>{
   T.expl=T.turn;   // the circle rises while it tilts: same start, length and easing, so it reads as one move
   // each chapter's label (line, name, description) starts as its piece lands in its spot (a touch before it stops)
   pieces.forEach(p=>{p.labAt=T.expl+T.split+T.stage(p.order)+T.dropD-120});
+  const ALT_NAMES_AT=Math.max(...pieces.map(p=>p.labAt)),ALT_NAMES_IN=600;   // alternate look: the names on the pieces all fade in together as the last piece lands
   T.labels=Math.min(...pieces.map(p=>p.labAt));T.settled=T.expl+T.explD+300;
   // when the last description has finished typing (labels start 160 ms apart, letters 22 ms apart)
   T.done=Math.max(...pieces.map(p=>p.labAt+T.labelD*.8+[...p.ch].length*T.chStep+90));   // last chapter name typed
@@ -239,6 +240,7 @@ const Hero = (()=>{
   const BOX_SWING=1.15,BOX_SWING_LAG=180;
   const SWAY_TAIL=700;   // ms the fall's sway carries on past the landing, dying away while the idle drift swells in (was 250)
   const DROP_SWAY={x:9,y:1.5,r:2.2};   // (side to side was 16 px: too much; up and down was 5 px: the bob reversing against the fall looked like the piece hitting something)   // how far pieces sway while floating down into the tower: px across, px up/down, degrees
+  const ALT_FLOAT=.4;   // alternate look (names on the pieces): the pieces' idle drift is 40% of the usual
   const PIECE_FLOAT_X=2.5;   // the pieces drift further left/right than the boxes: 2.5x FLOAT.x (about ±7.5 px)
   // each piece's idle drift starts as it lands (overlapping the end of its fall's sway, picking up quickly), so the
   // pieces never stand still between floating down and drifting
@@ -262,6 +264,7 @@ const Hero = (()=>{
     return SWING*openAmt()*k*rk};
   const floatOf=(p,t)=>{const f=floatAt(p.order*1.9,t,1,landAt(p),LAND_IN,eIO),d=t>=T.expl&&!reduce?dropSway(p,t):{x:0,y:0},dk=1;
     // (+ the tug from its box through the line, ROPE)
+    const ak=altLook?ALT_FLOAT:1;f[0]*=ak;f[1]*=ak;   // alternate look: a calmer drift
     return [f[0]*PIECE_FLOAT_X+(p.qx||0)+(p.lpx||0)+d.x*dk+swingOf(p,t),f[1]+(p.qy||0)+(p.lpy||0)+d.y*dk]};   // (+ the sticky pull, + the sway while floating down)   // (+ the sticky pull)          // a piece
   // (+ the same swing as its piece, a moment later and a touch further, like inertia: BOX_SWING_LAG ms, BOX_SWING x)
   const floatBox=(p,t)=>{const f=floatAt(p.order*1.9+3.3,t,1+BOX_FLOAT*clamp(p.bh||0),landAt(p),LAND_IN,eIO);return [f[0]+BOX_SWING*swingOf(p,t,BOX_SWING_LAG),f[1]]};     // its caption box: its own, independent drift (wider while hovered)
@@ -466,10 +469,10 @@ const Hero = (()=>{
   const GRID_COLOR="rgba(179,176,170,.09)";   // faint grid lines
   // caption boxes beside the tower: styled exactly like the menu sections (fixed px sizes, like the menu)
   const CAP={bg:"#fdfcf7",line:"#e3e1dc",text:"#85837e",sep:"#b3b0aa",padX:14,padY:12,titleH:13,gap:9,nameH:17,
-    titleFont:'400 12px "Proto Mono", "Share Tech Mono", monospace',titleLS:"-0.6px",nameFont:'400 14px "Proto Mono", "Share Tech Mono", monospace',nameLS:"-0.7px",barW:.75,barH:12};   // barW/barH: the divider line between CH.01 and the name (px)
+    titleFont:'400 12px "Proto Mono", "Share Tech Mono", monospace',titleLS:"-0.6px",nameFont:'400 14px "Proto Mono", "Share Tech Mono", monospace',nameLS:"-0.7px",barW:.75,barH:12,sw:1.35};   // barW/barH: the divider line between CH.01 and the name (px)
   // one line: "CH.01 | STRATEGY" (the bar in light grey); the box outline is the chapter's color
   const capLayout=p=>{if(p._cap)return p._cap;const c=CHAPTERS[p.id],parts=[`CH.${c.n}`," | ",c.name];
-    const box=document.querySelector(".side-group"),sw=(box&&parseFloat(getComputedStyle(box).borderTopWidth))||1;
+    const sw=CAP.sw;   // outline width: 1.35 px, the same as the top-left nav (was the sidebar boxes' 1.5 px)
     ctx.font=CAP.nameFont;ctx.letterSpacing=CAP.nameLS;const tw=ctx.measureText(parts.join("")).width;ctx.letterSpacing="0px";
     ctx.letterSpacing=CAP.nameLS;const sepW=ctx.measureText(parts[1]).width;ctx.letterSpacing="0px";
     // vertical centering on the capitals: where the middle of a capital sits below the top of the text's 17 px line box
@@ -537,8 +540,23 @@ const Hero = (()=>{
       const chs=[...L.t],step=i=>adv-((chs[i]==="["||chs[i+1]==="]")?BRACKET_KERN*L.s:0);
       let total=-L.ls;for(let i=0;i<chs.length;i++)total+=i<chs.length-1?step(i):adv;
       let x=L.al==="c"?L.x-total/2:L.al==="r"?L.x-total:L.x;
-      chs.forEach((ch,i)=>{const A=alphaFor(idx++);if(A>0){ctx.globalAlpha*=A;ctx.fillText(ch,x,L.y);ctx.globalAlpha/=A}x+=step(i)})
+      chs.forEach((ch,i)=>{const A=alphaFor(idx++);if(A>0){ctx.globalAlpha*=A;glyph(ch,x,L.y,L,color,font);ctx.globalAlpha/=A}x+=step(i)})
     }
+  }
+  // each letter is drawn once, large (GLYPH_R x its size), into its own small image, and that image is then only moved
+  // and scaled with the piece: live canvas text is re-fitted to the pixel grid every frame, so moving small text
+  // jittered. (Until the font has loaded, plain text is drawn and nothing is cached.)
+  const GLYPH_R=4,glyphs=new Map();
+  function glyph(ch,x,y,L,color,font){
+    const f=`${L.w||400} ${L.s}px ${font}`,key=f+"|"+color+"|"+ch;let g=glyphs.get(key);
+    if(!g){
+      if(document.fonts&&!document.fonts.check(f)){ctx.fillText(ch,x,y);return}
+      const R=GLYPH_R,pad=Math.ceil(L.s*.5),c=document.createElement("canvas"),k=c.getContext("2d");
+      c.width=Math.ceil((L.s*1.2+2*pad)*R);c.height=Math.ceil((L.s*1.6+2*pad)*R);
+      k.scale(R,R);k.font=f;k.fillStyle=color;k.textBaseline="alphabetic";k.fillText(ch,pad,pad+L.s*1.1);
+      g={c,ox:pad,oy:pad+L.s*1.1};glyphs.set(key,g)}
+    const q=ctx.imageSmoothingQuality;ctx.imageSmoothingQuality="high";   // (a smooth downscale keeps the font's own weight)
+    ctx.drawImage(g.c,x-g.ox,y-g.oy,g.c.width/GLYPH_R,g.c.height/GLYPH_R);ctx.imageSmoothingQuality=q
   }
 
   function frame(t){
@@ -552,12 +570,17 @@ const Hero = (()=>{
     const cT=Math.cos(th),sT=Math.sin(th),cP=Math.cos(ph),sP=Math.sin(ph);
     const ex=EB(prog(t,T.expl,T.riseD));   // zoom and framing move with the rise
     const S0=Math.min((W-2*GRIDINFO.g)/1060,Hh/1080);   // (the intro's circle keeps one grid square clear of the window's sides)
+    // the intro's small text is left out when the circle is so small it would come out under ~9 px: the credit (14 units)
+    // below scale CRED_MIN (about 730 px wide), the tagline on the 4th piece (20 units) below TAG_MIN (about 525 px wide)
+    const CRED_MIN=.64,TAG_MIN=.45;
     // wide screens: as the sidebar slides in, the tower + labels slide right to stay centered in the space beside it
     // (their size doesn't change); narrow screens: the menu drops down on top and nothing moves
     const sOff=(overlay?0:sideEl.getBoundingClientRect().width)*sideProg(t),Wa=W-sOff;   // space left of the animation once the sidebar is in
     // tower size. Wide: as big as fits beside the sidebar with room for the labels (and the window height).
     // Narrow: KEEPS the size it had right at the switch, all the way down to phone widths (the side margin just gets
     // smaller); it only shrinks if the screen is too short, or so narrow the pieces would touch its edges (8 px)
+    const ALT_PAD=40;   // alternate look: extra tower units of headroom in the height cap (the wide look's 170 left the tower well short of the height)
+    const BTN_ROOM=56;   // alternate look: px kept clear above and below the tower (the logo up top, the three buttons at the bottom)
     const sWide=wa=>Math.min(wa/(2*(T.colX+520)+40),Hh/(T.bot-T.top+170));
     // wide: the panel and the tower + labels sit side by side as ONE group, centered in the window: one grid square of margin
     // on the left at least, then the panel, a gap of SIDE_GAP squares, then the tower and its labels (shrunk if they wouldn't fit)
@@ -567,7 +590,10 @@ const Hero = (()=>{
     // the tower keeps its full size (sFull) as the window narrows; as soon as the labels beside it would no longer fit at that
     // size (the pieces would have to shrink), it switches to the alternate look: chapter names on the pieces, no lines or boxes
     const sFull=sWide(Math.max(W,1440)),narrow=fitS<sFull;altLook=narrow;
-    const S1=narrow?Math.min(sFull,(Wa-2*GRIDINFO.g)/(2*T.halfW+60)):sFull;   // (alternate look: one grid square clear of each side, with room for the drift)   // (alternate look: same size, shrinking only if the pieces would touch the window's sides)
+    // (alternate look: the tower grows to fill the window's width, one grid square clear of each side with room for the
+    //  drift, as the tower + labels did in the wide look; it's capped only by the window's height, same rule as sWide)
+    // (the height cap keeps BTN_ROOM px clear at the top and bottom, for the logo and the bottom-left buttons)
+    const S1=narrow?Math.min((Wa-2*GRIDINFO.g)/(2*T.halfW+60),(Hh-2*BTN_ROOM)/(T.bot-T.top+ALT_PAD)):sFull;   // (alternate look: one grid square clear of each side, with room for the drift)   // (alternate look: same size, shrinking only if the pieces would touch the window's sides)
     const S=lerp(S0,S1,ex);
     // wide screens: the labels all sit on the right, so center the whole group (tower + labels) rather than the tower alone;
     // the shift eases in with the rise, so the closed circle in the intro is still centered
@@ -645,7 +671,7 @@ const Hero = (()=>{
     // credit, in the gap between the floating pieces
     const cOut=1-prog(t,T.credOut,180);
     // the "Designed by / Oleg Yershov" credit: only on the first load (not when coming back, not on replay)
-    if(!fromCircle&&!rewind&&!openMode&&t>T.credIn&&cOut>0){ctx.setTransform(...plane(0));ctx.globalAlpha=cOut;
+    if(!fromCircle&&!rewind&&!openMode&&t>T.credIn&&cOut>0&&S0>=CRED_MIN){ctx.setTransform(...plane(0));ctx.globalAlpha=cOut;   // (left out when it would be too small to read)
       // (fades in as a whole, no typing, from T.credIn over the time the typing used to take, 22 x T.cStep + 70 ms)
       {const cIn=eIO(prog(t,T.credIn,22*T.cStep+70));drawText(credit,()=>cIn,GREY)}ctx.globalAlpha=1}
 
@@ -752,7 +778,7 @@ const Hero = (()=>{
         ctx.fillStyle=sideC;for(let k=N-1;k>=1;k--){shape(s.z-H*k/N);ctx.fill()}
       }
       shape(s.z);ctx.fillStyle=lz?mix(MINI_C[p.id],fillC,lz.k):fillC;ctx.fill();screen();ctx.strokeStyle=strokeC;ctx.lineWidth=lw;ctx.stroke();
-      if(txtA>0){ctx.setTransform(...planeP(s.z));local();ctx.globalAlpha=alpha*txtA;
+      if(txtA>0&&!(p.k===3&&S0<TAG_MIN)){ctx.setTransform(...planeP(s.z));local();ctx.globalAlpha=alpha*txtA;   // (the tagline is left out when it would be too small to read)
         drawText(p.lines,p.k===3?j=>prog(t,s.t0+330+j*12,80):()=>1,p.ink,TITLE)}
       ctx.globalAlpha=1;
       if(fadeA<1)layerOff(fadeA);
@@ -763,7 +789,8 @@ const Hero = (()=>{
     if(t>T.labels){
       for(const p of pieces){
         const [lfx,lfy]=floatOf(p,t),[bfx0,bfy0]=floatBox(p,t),bfx=bfx0+(p.sx||0)+(p.lbx||0),bfy=bfy0+(p.sy||0)+(p.lby||0),lcx=cx+lfx,lcy=cy+lfy;   // the piece's drift, and its box's own drift
-        const t0=p.labAt,lp=eOut(prog(t,t0,T.labelD));if(lp<=0){p.box=null;continue}
+        // (alternate look: all four names fade in together, once the last piece has landed: ALT_NAMES_IN ms, soft in-out)
+        const t0=narrow?ALT_NAMES_AT:p.labAt,lp=narrow?eIO(prog(t,t0,ALT_NAMES_IN)):eOut(prog(t,t0,T.labelD));if(lp<=0){p.box=null;continue}
         if(narrow){   // small screens: chapter name printed on the piece's top face
           // (no leader line in the alternate look: just the name on the piece)
           // drawn in the piece's own (tilted) top-face plane, so the text lies on the face at the same angle as the shape
@@ -806,7 +833,6 @@ const Hero = (()=>{
             const n=Math.floor(clamp((t-(t0+T.labelD*.8))/T.chStep/L.text.length)*L.text.length);   // letters typed so far
             // at rest: the crisp image at its own size; while growing: one image drawn at the full hover size, scaled smoothly
             // (re-drawing the text at every in-between size made it jitter)
-            const big=k0>1.0005,img=big?capImage(p,L,n,1+BOX_GROW):capImage(p,L,n);
             const fl=blinkEnd(p.order*5+1,t),lit=mix(p.stroke,"#ffffff",LIT),glow=p.glowC||(p.glowC=withL(p.stroke,GLOW_L));
             const box=()=>{ctx.beginPath();ctx.roundRect(x0+L.sw*k0/2,y0+L.sw*k0/2,bw-L.sw*k0,bh-L.sw*k0,8*k0)};
             // the swell reaches the box: it glows like GET THE BOOK's glow (box-shadow 0 0 16px 3px at 55%): a soft glow
@@ -817,7 +843,9 @@ const Hero = (()=>{
               ctx.beginPath();ctx.roundRect(x0-sp-far,y0-sp,bw+2*sp,bh+2*sp,8*k0+sp);ctx.fill();ctx.restore()}
             // fill: off-white, lighting up toward the glow color (a lighter version of the chapter color) when the swell arrives
             screen();ctx.globalAlpha=bA;ctx.fillStyle=mix(CAP.bg,glow,LIT_FILL*fl);box();ctx.fill();
-            ctx.setTransform(1,0,0,1,0,0);if(big){ctx.imageSmoothingQuality="high";ctx.drawImage(img,(x0-k0)*dpr,(y0-k0)*dpr,img.width*k0/(1+BOX_GROW),img.height*k0/(1+BOX_GROW))}else ctx.drawImage(img,(x0-1)*dpr,(y0-1)*dpr);ctx.globalAlpha=1;
+            // its outline: stroked live every frame at its true width (CAP.sw); a pre-drawn image moved between pixels got
+            // resampled, which smeared it thicker, and snapping that image to whole pixels made it jump around
+            ctx.strokeStyle=p.stroke;ctx.lineWidth=L.sw*k0;box();ctx.stroke();ctx.globalAlpha=1;
             capText(p,L,n,x0+CAP.padX*k0,y0+bh/2,k0,bA);   // its text, on top
             p.box=[x0,y0,x0+bw,y0+bh];   // the box only (hover target for its grow; not a link)
           }else p.box=null;
@@ -922,7 +950,8 @@ const Hero = (()=>{
     sideEl.style.opacity=navOut?1-navOut:"";menuBtn.style.opacity=navOut?1-navOut:"";replayBtn.style.opacity=navOut?1-navOut:"";
     if(topLogoEl){topLogoEl.classList.toggle("gone",t<T.logo);topLogoEl.style.opacity=navOut?1-navOut:""}   // the logo: with the buttons
     if(cornerEl){cornerEl.classList.toggle("gone",t<T.logo);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
-    if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"))}   // alternate look: the buttons go into the hamburger menu
+    if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
+    for(const id of ["altBar","altMark"]){const el=document.getElementById(id);el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut?1-navOut:""}   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
     if(burgerEl){burgerEl.classList.toggle("gone",t<T.logo);burgerEl.style.opacity=navOut?1-navOut:"";
       if(navOut||t<T.logo)document.dispatchEvent(new Event("burger-close"))}
     {const q=sideProg(t)*(1-navOut);
@@ -961,10 +990,10 @@ const Hero = (()=>{
   // the chosen piece stays (highlighted), everything else fades, then open the chapter
   const leaveAt=()=>LEAVE_FADE+T.leaveZoom+T.leaveHold;
   // the clicked piece's name and description, each drawn once into its own image, centered on its own middle, at
-  // L.res x the screen size (so it stays sharp as the piece keeps growing). Name: Proto Mono Medium at 10% of the
+  // L.res x the screen size (so it stays sharp as the piece keeps growing). Name: Proto Mono Regular at 10% of the
   // piece's width; description: Proto Mono Regular at 40% of that, wrapped to 62% of the piece's width
   // the clicked piece's name and description, drawn once into images at L.res x the screen size (so they stay sharp
-  // as the piece keeps growing). Name: Proto Mono Medium at 10% of the piece's width, one image.
+  // as the piece keeps growing). Name: Proto Mono Regular at 10% of the piece's width, one image.
   // Description: Proto Mono Regular at 40% of that, wrapped to 62% of the piece's width, one image per line, with the
   // x of each letter's edge (xs, so it can type in letter by letter) and the height of the middle of its capitals (mid)
   const leaveText=(p,w0)=>{const res=dpr*2,fs=w0*.1,ds=fs*.4,lh=ds*1.35,c=CHAPTERS[p.id];
@@ -975,7 +1004,7 @@ const Hero = (()=>{
       const cv2=document.createElement("canvas");cv2.width=Math.ceil(W0*res);cv2.height=Math.ceil(H0*res);
       const c2=cv2.getContext("2d");c2.scale(res,res);c2.font=font;c2.letterSpacing=`${-.05*size}px`;c2.fillStyle=p.ink;c2.textBaseline="alphabetic";
       c2.fillText(txt,pad,pad+capH);return {img:cv2,xs,mid:pad+capH/2}};
-    const nm=line(c.name,`500 ${fs}px ${TITLE}`,fs);
+    const nm=line(c.name,`400 ${fs}px ${TITLE}`,fs);
     ctx.save();ctx.font=`400 ${ds}px ${TITLE}`;ctx.letterSpacing=`${-.05*ds}px`;const lines=wrap(c.desc,w0*.62);ctx.restore();
     return {w0,res,lh,name:nm,desc:lines.map(l=>line(l,`400 ${ds}px ${TITLE}`,ds))}};
   const flyColor=p=>mix(p.fill,p.stroke,.3);   // the clicked piece's face color (its hovered fill)
@@ -1101,7 +1130,7 @@ document.querySelectorAll(".home-link").forEach(a=>a.addEventListener("click",()
 // the logo in the home page's own sidebar does the same: the tower is replaced by the circle growing out of that logo,
 // and the sidebar eases out of the way (it slides back in at the end, as usual)
 // the home page's top-left logo replays the animation, exactly like the old REPLAY button (which is hidden now)
-document.querySelectorAll(".top-logo").forEach(a=>a.addEventListener("click",e=>{
+document.querySelectorAll(".top-logo,.alt-mark").forEach(a=>a.addEventListener("click",e=>{
   if (current !== "home") return;
   e.preventDefault(); document.getElementById("replay").click();
 }));
@@ -1247,14 +1276,26 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
 (()=>{
   const btn = document.getElementById("burger"), menu = document.getElementById("burgerMenu");
   if (!btn || !menu) return;
+  const logo = document.getElementById("altLogo");   // alternate look: the top-left circle (with its caret) opens the menu
   const set = v=>{ if (menu.classList.contains("open") === v) return; menu.classList.toggle("open", v); btn.classList.toggle("open", v);
-    btn.setAttribute("aria-expanded", v); btn.setAttribute("aria-label", v ? "Close menu" : "Open menu"); };
+    btn.setAttribute("aria-expanded", v); btn.setAttribute("aria-label", v ? "Close menu" : "Open menu");
+    logo.classList.toggle("open", v); logo.setAttribute("aria-expanded", v);
+    // the outline around the circle + caret widens to take in the buttons (closed width is in style.css)
+    const bar = document.getElementById("altBar"); bar.style.width = v ? openW() + "px" : ""; fit(); };
+  // on small screens the whole bar (open or closed) is scaled down from its top-left corner so that, open, it keeps the
+  // same distance from the right edge as from the left and top
+  const openW = ()=>Math.round(menu.offsetLeft + menu.offsetWidth + 9.35);   // (+ the right padding, which includes the outline; whole px, so the outline's right side sits on the pixels the same way as its left)
+  const fit = ()=>{ const bar = document.getElementById("altBar"); if (!bar.offsetParent) return;
+    const room = innerWidth - 2*bar.offsetLeft, k = Math.min(1, room/openW());
+    bar.style.transform = k < 1 ? `scale(${k.toFixed(4)})` : ""; };
+  addEventListener("resize", fit); document.addEventListener("alt-change", fit); if (document.fonts) document.fonts.ready.then(fit);
   btn.addEventListener("click", e=>{ e.stopPropagation(); set(!menu.classList.contains("open")); });
+  logo.addEventListener("click", e=>{ e.stopPropagation(); set(!menu.classList.contains("open")); });
   document.addEventListener("burger-close", ()=>set(false));
   menu.addEventListener("click", e=>{ if (e.target.closest("a,button")) set(false); });   // picking an item closes it
   document.addEventListener("keydown", e=>{ if (e.key === "Escape") set(false); });
   // a click anywhere else closes it (the canvas handles its own clicks, so a tap on a piece only closes the menu)
-  document.addEventListener("click", e=>{ if (menu.classList.contains("open") && !menu.contains(e.target) && !btn.contains(e.target) && e.target.id !== "hero") set(false); });
+  document.addEventListener("click", e=>{ if (menu.classList.contains("open") && !menu.contains(e.target) && !btn.contains(e.target) && !logo.contains(e.target) && e.target.id !== "hero") set(false); });
 })();
 
 window.addEventListener("hashchange", route);
