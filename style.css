@@ -38,8 +38,12 @@ button{font:inherit}
 #chapter{overflow-x:clip}
 
 /* ───────────── HOME ───────────── */
-#home{position:relative;height:100vh;height:100dvh;min-height:520px;overflow:hidden;background:var(--bg);--side:264px;--side-bg:var(--bg)}
+#home{position:relative;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);--side:264px;--side-bg:var(--bg)}
 #home.on{display:block}
+/* the home page never scrolls, at any screen size: the page is pinned to the window while it's shown (html.home-on, set in
+   route()); no rubber-band bounce or pull-to-refresh either. Chapter pages scroll as usual */
+html.home-on,html.home-on body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.home-on body{position:fixed;inset:0;min-height:0}
 /* the animation fills the screen; once the sidebar slides in, script.js re-centers it in the space to its right */
 #hero{position:absolute;top:0;left:0;width:100%;height:100%;display:block;touch-action:manipulation}   /* the grid is drawn in this canvas (script.js) */
 /* caption boxes' text beside the tower: real text over the canvas, moved by script.js (capText) */
@@ -58,12 +62,26 @@ button{font:inherit}
   transition:opacity .6s ease,background .2s,color .2s,border-color .2s}
 .replay:hover,.replay:focus-visible{background:var(--faint);color:#fff}
 .replay:focus-visible{outline:1.5px solid var(--line);outline-offset:2px}
+.replay{display:none!important}   /* removed: the top-left logo replays the animation now */
 .replay.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 
 /* bottom left: ABOUT (outlined in grey, like REPLAY) and GET THE BOOK (its blue button style); shown with the tower */
-.corner{position:absolute;left:clamp(14px,3vw,32px);bottom:clamp(14px,3vw,28px);z-index:1;display:flex;gap:8px;transition:opacity .6s ease}
+.corner{position:absolute;left:clamp(14px,3vw,32px);bottom:clamp(14px,3vw,28px);z-index:1;display:flex;gap:8px;transition:opacity .6s ease;
+  height:32px;align-items:center}   /* fixed at the buttons' resting height: a hovered button grows up and down around its middle, the others don't move up */
 .corner.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
-.corner .side-cta{padding:8px 11px;font-size:12px}   /* same size as ABOUT, POSTER and REPLAY */
+.corner .side-cta{padding:8px 11px;font-size:12px}   /* small size (ABOUT, POSTER, GET THE BOOK) */
+/* hovering one of the three grows it by 12%: a scale from its left edge (it grows to the right and up and down around its
+   middle), and the buttons after it slide right by its extra width (--push, set by script.js), so they all stay 8 px apart.
+   Both are pure transforms on their own layers (will-change), so the text isn't re-drawn mid-animation and doesn't jitter.
+   Eases in and out over 0.25 s (quicker than the hover colors, 0.5 s) */
+.corner .side-cta{white-space:nowrap;will-change:transform;transform-origin:0 50%;transform:translateX(var(--push,0px)) scale(var(--s,1));
+  transition:transform .25s cubic-bezier(.45,0,.35,1),background .5s cubic-bezier(.45,0,.35,1),border-color .5s cubic-bezier(.45,0,.35,1),box-shadow .5s cubic-bezier(.45,0,.35,1)}
+.corner .side-cta:hover,.corner .side-cta:focus-visible{--s:1.12}
+/* their hover glows only outside: the fill stays as it is at rest (no deeper fill inside), just the soft glow around the edge */
+.corner .side-cta:hover,.corner .side-cta:focus-visible,.burger-menu .side-cta:hover,.burger-menu .side-cta:focus-visible{background:var(--cta-fill);box-shadow:0 0 8px 1px var(--cta-glow)}   /* a narrower glow than the sidebar's (16px blur, 3px spread) */
+.burger-menu .cta-orange:hover,.burger-menu .cta-orange:focus-visible,.burger-menu .cta-green:hover,.burger-menu .cta-green:focus-visible{background:var(--bg)}
+.corner .cta-orange,.corner .cta-green,.burger-menu .cta-orange,.burger-menu .cta-green{color:var(--cta-line)}   /* ABOUT, POSTER: text in the outline's color */
+.corner .side-cta:not(.cta-orange):not(.cta-green),.burger-menu .side-cta:not(.cta-orange):not(.cta-green){--cta-line:hsl(200 25% 55%);--cta-line-hi:hsl(200 25% 55%);color:var(--cta-line)}   /* GET THE BOOK: outline and text in a darker blue (lightness 55%, was 78%), kept on hover / glow like ABOUT and POSTER */
 .corner-btn{display:block;padding:8px 11px;border:1.5px solid var(--faint);border-radius:6px;text-decoration:none;
   color:var(--faint);font-family:"Proto Mono",var(--mono);font-size:12px;letter-spacing:-.05em;transition:background .2s,color .2s}
 .corner-btn:hover,.corner-btn:focus-visible{background:var(--faint);color:#fff}
@@ -95,7 +113,8 @@ button{font:inherit}
   opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .25s ease,transform .25s ease,visibility 0s .25s}
 #home.alt .burger-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s ease,transform .25s ease}
 .burger-menu .corner-btn,.burger-menu .side-cta{text-align:left;background:var(--bg);font-family:"Proto Mono",var(--mono);font-size:12px;letter-spacing:-.05em;padding:8px 11px;cursor:pointer}
-.burger-menu .side-cta{background:hsl(200 25% 97%)}
+.burger-menu .side-cta{background:var(--cta-fill)}
+.burger-menu .cta-orange,.burger-menu .cta-green{background:var(--bg)}
 .burger-menu .corner-btn:hover,.burger-menu .corner-btn:focus-visible{background:var(--faint);color:#fff}
 
 /* the sidebar menu and the narrow-screen menu button are hidden for now (ABOUT / GET THE BOOK sit bottom left instead) */
@@ -153,11 +172,16 @@ button{font:inherit}
 .side-desc{grid-column:2;font-family:var(--sans);font-size:12.5px;line-height:1.3;letter-spacing:0;color:var(--line);text-transform:none}
 .side-nav i.ring{box-sizing:border-box;border:1.2px solid var(--line);background:transparent;transition:background .2s,border-color .2s}   /* MORE items: outline-only bullet, same size as the chapter dots */
 .side-nav a:hover i.ring,.side-nav a:focus-visible i.ring{background:var(--brand-grey);border-color:var(--brand-grey)}   /* fills in on hover */
-.side-cta{display:block;text-align:center;padding:11px 12px;background:hsl(200 25% 97%);border:1.5px solid hsl(200 25% 78%);border-radius:6px;   /* light blue fill, same blue darker for the outline */
-  
+.side-cta{--cta-fill:hsl(200 25% 97%);--cta-line:hsl(200 25% 78%);--cta-fill-hi:hsl(200 45% 92%);--cta-line-hi:hsl(200 50% 72%);--cta-glow:hsl(200 60% 75% / .55);   /* light blue fill, same blue darker for the outline */
+  display:block;text-align:center;padding:11px 12px;background:var(--cta-fill);border:1.5px solid var(--cta-line);border-radius:6px;
   text-decoration:none;color:var(--ink);font-family:"Proto Mono",var(--mono);font-size:14px;letter-spacing:-.05em;
   transition:background .5s cubic-bezier(.45,0,.35,1),border-color .5s cubic-bezier(.45,0,.35,1),box-shadow .5s cubic-bezier(.45,0,.35,1)}
-.side-cta:hover,.side-cta:focus-visible{background:hsl(200 45% 92%);border-color:hsl(200 50% 72%);box-shadow:0 0 16px 3px hsl(200 60% 75% / .55)}   /* the same look as its one-time glow (ctaGlow) */
+.side-cta:hover,.side-cta:focus-visible{background:var(--cta-fill-hi);border-color:var(--cta-line-hi);box-shadow:0 0 16px 3px var(--cta-glow)}   /* the same look as its one-time glow (ctaGlow) */
+/* ABOUT (orange, the STRATEGY piece) and POSTER (green, the LANGUAGE piece): same button, no fill at rest (page background
+   in the hamburger menu), outline in the piece's stroke color; on hover its hovered fill (fill + 30% stroke, like flyColor())
+   and a glow in its stroke color. Instead of glowing in the tower-ready sequence their outline undraws and redraws (.btn-line, .lap) */
+.side-cta.cta-orange{--cta-fill:transparent;--cta-line:var(--orange);--cta-fill-hi:color-mix(in srgb,var(--orange-fill),var(--orange) 30%);--cta-line-hi:var(--orange);--cta-glow:color-mix(in srgb,var(--orange) 45%,transparent)}
+.side-cta.cta-green{--cta-fill:transparent;--cta-line:var(--green);--cta-fill-hi:color-mix(in srgb,var(--green-fill),var(--green) 30%);--cta-line-hi:var(--green);--cta-glow:color-mix(in srgb,var(--green) 45%,transparent)}
 .sidebar a:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
 /* wide screens: a free-standing panel (not attached to the left edge, see script.js), one outline all the way around it (drawn inside it, so the panel's size and grid fit don't change) */
 #home:not(.narrow) .sidebar{background:none;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--ghost)}   /* no fill: just the outline around everything */
@@ -290,11 +314,25 @@ button{font:inherit}
    tail off), one after the other: script.js adds .lap */
 .side-nav a.side-ch.lap .ch-line rect{animation:chLap 1.6s cubic-bezier(.45,0,.35,1) both}
 @keyframes chLap{0%{stroke-dashoffset:100}50%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
+/* ABOUT, POSTER and GET THE BOOK: their outline is an SVG line (.btn-line) in the button's color, sitting exactly where the border was
+   (the border itself is transparent). In the tower-ready sequence it un-outlines and outlines again (strokeLap() in script.js): it undraws clockwise
+   from the top left, then draws itself back the same way; ABOUT first, then POSTER; then GET THE BOOK glows.
+   Hovering any of the three plays the same un-outline / outline once */
+.side-cta.lined{position:relative;border-color:transparent!important}   /* ABOUT, POSTER, GET THE BOOK (bottom left + hamburger menu) */
+.btn-line{position:absolute;left:-1.5px;top:-1.5px;width:calc(100% + 3px);height:calc(100% + 3px);overflow:visible;pointer-events:none}
+.btn-line rect{x:.75px;y:.75px;width:calc(100% - 1.5px);height:calc(100% - 1.5px);rx:5.25px;fill:none;stroke:var(--cta-line);stroke-width:1.5;stroke-linecap:round}
+.btn-line .ln{stroke-dasharray:none;stroke-linecap:butt}   /* the outline at rest: one plain closed line, no dash ends (a long dash with round ends made a small bump at the top left) */
+/* while it un-outlines and outlines (script.js, strokeLap()), the plain outline is hidden and a few stacked copies (.fd)
+   draw it instead: their ends are staggered and they're more and more transparent, so each end of the moving line fades
+   out softly instead of stopping hard */
+.btn-line .fd{stroke-linecap:butt;display:none}
+.btn-line.lapping .fd{display:inline}
+.btn-line.lapping .ln{visibility:hidden}
 
 /* after the chapter laps: each MORE bullet fills in and empties again, in turn (.pulse) */
 .side-nav i.ring.pulse{animation:ringPulse .75s cubic-bezier(.45,0,.35,1) both}
 @keyframes ringPulse{0%,100%{background:transparent;border-color:var(--line)}45%,55%{background:var(--brand-grey);border-color:var(--brand-grey)}}
 /* and then GET THE BOOK glows once in its own blue (.glow) */
 .side-cta.glow{animation:ctaGlow 1.9s cubic-bezier(.45,0,.35,1) both}
-@keyframes ctaGlow{0%,100%{box-shadow:0 0 0 0 hsl(200 60% 75% / 0);background:hsl(200 25% 97%);border-color:hsl(200 25% 78%)}
-  45%,55%{box-shadow:0 0 16px 3px hsl(200 60% 75% / .55);background:hsl(200 45% 92%);border-color:hsl(200 50% 72%)}}
+@keyframes ctaGlow{0%,100%{box-shadow:0 0 0 0 transparent;background:var(--cta-fill);border-color:var(--cta-line)}
+  45%,55%{box-shadow:0 0 16px 3px var(--cta-glow);background:var(--cta-fill-hi);border-color:var(--cta-line-hi)}}
