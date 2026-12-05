@@ -687,6 +687,10 @@ const Hero = (()=>{
   const GRID_FADE=.55;   // the grid is full strength out to this fraction of the way to the corners, then fades to nothing
   const GRID_FADE_FREE=[.25,.8];   // the end page: a stronger, wider fade: full strength only out to 25% of the way to the corners, gone at 80%
   const FADE_X_FREE=.75;   // the end page: the fade is an ellipse, reaching 1/0.75 = 1.33x as far left and right as up and down (grid and falling circles)
+  const FADE_Y_MOB=1.6;   // the end page on phones (narrower than ALT_W): the fade reaches 1.6x as far up and down, so it's gentler vertically (grid and falling circles; the home page unchanged)
+  const fadeY=()=>freeLay&&W<ALT_W?FADE_Y_MOB:1;
+  const GRID_FADE_WIDE=[.3,1.1];   // the end page on wider screens (ALT_W and up): less fading toward the corners: full strength out to 30% of the way, gone only past the corners (110%; the corners keep about a quarter strength at 1440 x 900)
+  const fadeAB=()=>freeLay&&W>=ALT_W?GRID_FADE_WIDE:GRID_FADE_FREE;
   // (FADE_SIDE / FADE_TALL, the home page's upright ellipse on smaller screens, were removed: the home page fades exactly like the end page)
   let fromCircle=false;   // true when the home page was reached from another page (no fly-in, circle already closed)
   let hov=null;
@@ -904,11 +908,11 @@ const Hero = (()=>{
         for(let i=Math.floor(-ox/gz);ox+i*gz<=W;i++)ctx.fillRect(Math.round((ox+i*gz)*dpr),0,lw,cv.height);
         for(let j=Math.floor(-oy/gz);oy+j*gz<=Hh;j++)ctx.fillRect(0,Math.round((oy+j*gz)*dpr),cv.width,lw)}
       // fade the grid out gradually toward the corners (only the grid is on the canvas at this point, so only it fades)
-      const R0=Math.hypot(cv.width,cv.height)/2,fade=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,R0);
-      const fA=GRID_FADE_FREE[0],fB=GRID_FADE_FREE[1];   // (the home page now fades exactly like the end page, GRID_FADE_FREE; it used GRID_FADE, full strength to 55%, gone at the corners)
+      const fK=Math.max(1,fadeAB()[1]*gRev),R0=Math.hypot(cv.width,cv.height)/2*fK,fade=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,R0);   // (radius grown when the fade reaches past the corners: color stops can't go past 1)
+      const fA=fadeAB()[0]/fK,fB=fadeAB()[1]/fK;   // (the home page now fades exactly like the end page, GRID_FADE_FREE; it used GRID_FADE, full strength to 55%, gone at the corners)
       fade.addColorStop(0,"#000");fade.addColorStop(fA*gRev,"#000");fade.addColorStop(Math.max(fA*gRev+.001,fB*gRev),"rgba(0,0,0,0)");
-      {const sx=1/FADE_X_FREE;ctx.setTransform(sx,0,0,1,cv.width/2*(1-sx),0)}   // (stretched sideways into an ellipse, FADE_X_FREE; the home page and the end page alike, at every screen size: the home page's smaller-screen upright ellipse, FADE_SIDE / FADE_TALL, was removed so the two match)
-      ctx.globalCompositeOperation="destination-in";ctx.fillStyle=fade;ctx.fillRect(-cv.width,0,3*cv.width,cv.height);ctx.globalCompositeOperation="source-over";ctx.setTransform(1,0,0,1,0,0)}
+      {const sx=1/FADE_X_FREE,sy=fadeY();ctx.setTransform(sx,0,0,sy,cv.width/2*(1-sx),cv.height/2*(1-sy))}   // (stretched sideways into an ellipse, FADE_X_FREE; the home page and the end page alike, at every screen size: the home page's smaller-screen upright ellipse, FADE_SIDE / FADE_TALL, was removed so the two match)
+      ctx.globalCompositeOperation="destination-in";ctx.fillStyle=fade;ctx.fillRect(-cv.width,-cv.height,3*cv.width,3*cv.height);ctx.globalCompositeOperation="source-over";ctx.setTransform(1,0,0,1,0,0)}
 
 
     // the game done: the faint background pattern (BG_*), behind the tower: a conveyor. Each column of circles (every other
@@ -924,7 +928,7 @@ const Hero = (()=>{
       //  circle sits in the middle of the screen, where the grid's center lines cross, and every circle is centered on a grid crossing)
       const gq=GRIDINFO.g||24,cw=BG_CELL_SQ*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,Z=cam?cam.Z:1;
       const g=BG_SIZE*cw/(2*R)*Z,dz=2*ch*Z/(g*sT),N=Math.max(1,Math.min(5,Math.ceil(g*H*sT*dpr))),P=BG_HOLD+3*BG_STAG+BG_DROP;
-      const bR=Math.hypot(W,Hh)/2,bgFade=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,y-Hh/2)/bR;return eIO(clamp((GRID_FADE_FREE[1]-d)/(GRID_FADE_FREE[1]-GRID_FADE_FREE[0])))};   // full strength near the middle, gone toward the corners
+      const bR=Math.hypot(W,Hh)/2,bgFade=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,(y-Hh/2)/fadeY())/bR;const F=fadeAB();return eIO(clamp((F[1]-d)/(F[1]-F[0])))};   // full strength near the middle, gone toward the corners
       {const rr=BG_SIZE*cw/2;let c=0;while(c>-40){const x=W/2+(c-1)*cw/2+rr;if(x<=0||bgFade(x,Hh/2)<=.02)break;c--}bgColMin=c}   // (the leftmost column that still shows: on screen and not faded out, counting the circle's width; the title's rescramble ends as its drop ends)
       if(gA>0){ctx.lineWidth=Math.max(.6,lw*.6)*dpr;ctx.lineJoin="round";ctx.globalAlpha=1;const L=[];
         for(let row=-RN;row<=RN;row++)for(let c=-CN;c<=CN;c++){
