@@ -719,3 +719,4 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #home .ab-title{padding-bottom:8px}
 /* About: "About the book" on one line (never wrapping); "the book" (and the space before it) in the darker grey */
 #home .ab-title{white-space:nowrap}
+#home .burger-menu{will-change:transform,opacity}   /* (its own compositor layer, so the slide in / out moves in sub-pixel steps: without it the buttons stepped a whole pixel at a time during the slow end of the ease and stuttered before stopping) */

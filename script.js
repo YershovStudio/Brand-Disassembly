@@ -634,6 +634,8 @@ const Hero = (()=>{
   const BG_CELL=360,BG_SIZE=.41,BG_ROW=.5,   // (was 240 / .62 / .56: about half as many circles now, same size)
   BG_A=.14,BG_HOLD=700,BG_STAG=200,BG_DROP=1400,BG_WAVE_X=160,BG_IN=1500;
   const BG_CELL_SQ=18;   // a cell is always this many grid squares wide (even, so half cells and rows are whole squares), so the circles scale with the grid's squares, which follow the top-left title: about 378 px on a 1440 px screen (what BG_CELL = 360 rounded to before), smaller on smaller screens; BG_CELL itself is no longer used
+  const BG_CELL_MIN=14;   // smaller screens: fewer grid squares per cell, so more circles fit: BG_CELL_SQ at 1440 px wide and up, down evenly to BG_CELL_MIN at 400 px and under (always even)
+  const bgCellSq=()=>2*Math.round((BG_CELL_MIN+(BG_CELL_SQ-BG_CELL_MIN)*clamp((W-400)/1040))/2);
   const BG_PERMS=[[2,0,3,1],[1,3,0,2],[3,2,1,0],[0,2,1,3]];   // which piece colors go where, cell by cell (a different order from the real circle, so each reads as another brand)
   const bgOn=t=>freeLay&&t>=freeT0();   // the game done: the background pattern runs from the end page's reveal on
   const blocked=p=>locked(p)||gameEnding;
@@ -926,7 +928,7 @@ const Hero = (()=>{
       const gA=(rewind?1-eIO(clamp((now-rewind.at)/RW_OUT)):1),BG="#fdfcf7",k=loopK();
       // (on the grid: a cell is a whole even number of grid squares wide, so half cells and rows (half a cell) are whole squares; a
       //  circle sits in the middle of the screen, where the grid's center lines cross, and every circle is centered on a grid crossing)
-      const gq=GRIDINFO.g||24,cw=BG_CELL_SQ*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,Z=cam?cam.Z:1;
+      const gq=GRIDINFO.g||24,cw=bgCellSq()*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,Z=cam?cam.Z:1;
       const g=BG_SIZE*cw/(2*R)*Z,dz=2*ch*Z/(g*sT),N=Math.max(1,Math.min(5,Math.ceil(g*H*sT*dpr))),P=BG_HOLD+3*BG_STAG+BG_DROP;
       const bR=Math.hypot(W,Hh)/2,bgFade=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,(y-Hh/2)/fadeY())/bR;const F=fadeAB();return eIO(clamp((F[1]-d)/(F[1]-F[0])))};   // full strength near the middle, gone toward the corners
       {const rr=BG_SIZE*cw/2;let c=0;while(c>-40){const x=W/2+(c-1)*cw/2+rr;if(x<=0||bgFade(x,Hh/2)<=.02)break;c--}bgColMin=c}   // (the leftmost column that still shows: on screen and not faded out, counting the circle's width; the title's rescramble ends as its drop ends)
