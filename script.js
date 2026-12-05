@@ -69,6 +69,9 @@ const NARROW_W = 1024;   // below this window width: chapter names go onto the p
 const GRID = 24, OVERLAY = `(max-width:${NARROW_W - .02}px)`, PHONE = "(max-width:600px)";   // grid square target; breakpoints
 const isNarrow = () => matchMedia(OVERLAY).matches;   // the ONE test for all of the below-1000 changes, so they switch together
 const GRIDINFO = { g: 24, n: 1, oy: 0 };   // square size, columns across, vertical offset of the rows
+let gridTarget = GRID;   // the square size aimed for: GRID, except in the alternate look (smaller screens), where it shrinks with the window's width (set in frame(), GRID_ALT)
+const GRID_ALT_MIN = 12;   // px: the smallest grid square in the alternate look
+const ALT_W = 800;   // px: below this window width the home page uses the alternate look (names on the pieces, no lines or boxes)
 const GRID_DPR = () => Math.min(2, window.devicePixelRatio || 1);          // same resolution cap as the canvas
 const gridLine = i => Math.round(i * GRIDINFO.g * GRID_DPR()) / GRID_DPR(); // x (css px) of vertical grid line i
 const gridRow  = j => Math.round((GRIDINFO.oy + j * GRIDINFO.g) * GRID_DPR()) / GRID_DPR(); // y of horizontal line j
@@ -385,6 +388,7 @@ const Hero = (()=>{
   const blinkEnd=(seed,t)=>{const d=blinkPos(seed)-1;return blinkOn(t)*(d<0?0:d<BLINK.glowIn?eGlow(d/BLINK.glowIn):eIO(Math.max(0,1-(d-BLINK.glowIn)/BLINK.glow)))};   // (the box: it starts lighting up as the swell reaches the line's last dot and eases in softly over BLINK.glowIn, then fades out gradually, BLINK.glow)   // seconds per pass, how many of the dots swell at once (share of the line), how much they grow
   const blinkStart=(seed,t)=>{const d=blinkPos(seed);return blinkOn(t)*(d<0?eGlow(Math.max(0,1+d/BLINK.glowUp)):eIO(Math.max(0,1-d/BLINK.glow)))};   // (eases in softly over BLINK.glowUp before the swell leaves, then fades out over BLINK.glow)   // the swell at the start of the line (by the piece): the piece's glow
   const DOT_R=1.8;   // dot radius (px)
+  const LAB_W=1440,LAB_MIN=.6,LAB_DOT=.5;   // the labels beside the pieces (dotted lines + caption boxes) shrink in proportion to the window's width below LAB_W px, down to LAB_MIN of their size (labK in frame()); the pieces don't   // LAB_DOT: the dots shrink at this share of the labels' rate (at 60% labels, 80% dots)
 
   // final tower layout (computed once)
   const TH=Math.acos(1/Math.sqrt(3)),cTf=Math.cos(TH),sTf=Math.sin(TH),cPf=Math.SQRT1_2,sPf=Math.SQRT1_2;
@@ -555,7 +559,7 @@ const Hero = (()=>{
   // hover, clicks or drags; the one to open pulses with a soft glow (GLOW_*).
   // Progress isn't kept: a reload starts from the first chapter again. GAME = false turns it all off.
   const SEAM_MID=0;   // the hole in the middle of the closed 3D circle (units): no walls are drawn showing through it (see the piece drawing in frame()); 0 = off: the middle shows its walls as they are (17 cleared it to the page background; undone)
-  const ARROW={gap:2,len:26,head:11,w:4.2,round:.5,h:10,per:1100,alt:.75};   // the arrow above the chapter to open (px; per in ms)
+  const ARROW={gap:2,len:19.5,head:8.25,w:3.15,round:.5,h:10,per:1100,alt:.75};   // the arrow above the chapter to open (px; per in ms)   // (sizes at the tower's size on a 1440 x 900 window; all of it, line width and bounce included, scales with the tower, k = S1 / sRef in frame(); alt is no longer used)
   const ABFLY={stag:70,inD:1000,turn:45,hold:150,outD:900,size:1.06,hole:20,lw:1.8};   // the About transition: ms between the pieces, each one's turn in, how far it turns (degrees, an eighth of a turn), the pause once closed, each one's turn back out, the closed circle's radius (share of half the screen's diagonal: past the corners, so it covers the screen), the filled gap in the middle (units), outline px
   const GAME=true,LOCK_A=.35,GLOW_PER=2200,GLOW_BLUR=8,GLOW_SPREAD=1.5,GLOW_A=1,GLOW_PASSES=2,GLOW_UP=.3,GLOW_TOP=.5,GAME_REPLAY=0;   // GLOW_*: the glow on the chapter to open (ms per pulse, blur at the peak in px, solid spread in px, strength at the peak)
   let gameAt=0;   // which chapter (index in ORDER) can be opened now
@@ -773,7 +777,7 @@ const Hero = (()=>{
     const th=tu*TH,ph=tu*Math.PI/4;
     const cT=Math.cos(th),sT=Math.sin(th),cP=Math.cos(ph),sP=Math.sin(ph);
     const ex=freeLay?0:EB(prog(t,T.expl,T.riseD));   // zoom and framing move with the rise
-    const S0=Math.min((W-2*GRIDINFO.g)/1060,Hh/1080);   // (the intro's circle keeps one grid square clear of the window's sides)
+    const S0=Math.min((W-2*ABGRID.g)/1060,Hh/1080);   // (the intro's circle keeps one grid square clear of the window's sides)
     // the intro's small text is left out when the circle is so small it would come out under ~9 px: the credit (14 units)
     // below scale CRED_MIN (about 730 px wide), the tagline on the 4th piece (20 units) below TAG_MIN (about 525 px wide)
     const CRED_MIN=.64,TAG_MIN=.45;
@@ -786,24 +790,29 @@ const Hero = (()=>{
     const ALT_PAD=40;   // alternate look: extra tower units of headroom in the height cap (the wide look's 170 left the tower well short of the height)
     const BTN_ROOM=56;   // alternate look: px kept clear above and below the tower (the logo up top, the three buttons at the bottom)
     const sWide=wa=>Math.min(wa/(2*(T.colX+520)+40),Hh/(T.bot-T.top+170));
+    const sRef=Math.min(1440/(2*(T.colX+520)+40),900/(T.bot-T.top+170));   // the tower's scale on a 1440 x 900 window (the arrow's reference size)
     // wide: the panel and the tower + labels sit side by side as ONE group, centered in the window: one grid square of margin
     // on the left at least, then the panel, a gap of SIDE_GAP squares, then the tower and its labels (shrunk if they wouldn't fit)
-    const g=GRIDINFO.g,Pw=overlay?0:sideEl.offsetWidth,gap=SIDE_GAP*g,capR=p=>26+capLayout(p).w;   // (capR: line gap + box beyond the line)
+    const labK=Math.max(LAB_MIN,Math.min(1,W/LAB_W));   // the labels' scale (lines and boxes; the pieces keep their size)
+    const g=ABGRID.g,Pw=overlay?0:sideEl.offsetWidth,gap=SIDE_GAP*g,capR=p=>26+labK*capLayout(p).w;   // (capR: line gap + box beyond the line)
     const gc=Pw?W/2+OPTICAL*(g+Pw)/2:W/2;   // the group's center: optically centered, OPTICAL of the way from the window's center to the center of the space beside the menu
-    const fitS=Math.min(...pieces.map(p=>(2*Math.min(gc-(Pw?g+Pw+gap:g),W-g-gc)-capR(p))/(p.lab.x+130-T.minX)));   // (it must still clear the menu on the left and the window edge on the right)
+    const fitS=Math.min(...pieces.map(p=>(2*Math.min(gc-(Pw?g+Pw+gap:g),W-g-gc)-capR(p))/(p.lab.x+130*labK-T.minX)));   // (it must still clear the menu on the left and the window edge on the right)
     // the tower keeps its full size (sFull) as the window narrows; as soon as the labels beside it would no longer fit at that
     // size (the pieces would have to shrink), it switches to the alternate look: chapter names on the pieces, no lines or boxes
-    const sFull=sWide(Math.max(W,1440)),narrow=fitS<sFull;altLook=narrow;
+    const sFull=sWide(Math.max(W,1440)),narrow=W<ALT_W;altLook=narrow;   // (the alternate look below ALT_W px wide; it used to switch as soon as the labels no longer fit, fitS<sFull)
     // (alternate look: the tower grows to fill the window's width, one grid square clear of each side with room for the
     //  drift, as the tower + labels did in the wide look; it's capped only by the window's height, same rule as sWide)
     // (the height cap keeps BTN_ROOM px clear at the top and bottom, for the logo and the bottom-left buttons)
-    const S1=narrow?Math.min((Wa-2*GRIDINFO.g)/(2*T.halfW+60),(Hh-2*BTN_ROOM)/(T.bot-T.top+ALT_PAD)):sFull;   // (alternate look: one grid square clear of each side, with room for the drift)   // (alternate look: same size, shrinking only if the pieces would touch the window's sides)
+    const S1=narrow?Math.min((Wa-2*ABGRID.g)/(2*T.halfW+60),(Hh-2*BTN_ROOM)/(T.bot-T.top+ALT_PAD)):Math.min(sFull,fitS);   // (alternate look: one grid square clear of each side, with room for the drift)   // (alternate look: same size, shrinking only if the pieces would touch the window's sides)
+    // alternate look: the grid's squares shrink in proportion to the window's width, against ALT_W, the width where the alternate look
+    // starts (full GRID size there, never under GRID_ALT_MIN px); re-fit when the aim moves more than a quarter pixel
+    {const gt=narrow?Math.max(GRID_ALT_MIN,GRID*Math.min(1,W/ALT_W)):GRID;if(Math.abs(gt-gridTarget)>.25){gridTarget=gt;fitSidebar()}}
     const S=lerp(S0,S1,ex)*flyThru();fallDist=2*Hh/S0+2*R;   // (fallDist: the game's own replay, how far the pieces fall: well past the bottom of the screen)
     // wide screens: the labels all sit on the right, so center the whole group (tower + labels) rather than the tower alone;
     // the shift eases in with the rise, so the closed circle in the intro is still centered
     let shift=0;
     if(!narrow&&!freeLay){   // (the game done: no labels, so the tower is centered on its own)
-      const right=Math.max(...pieces.map(p=>S*p.lab.x+16+S*130+10+capLayout(p).w)),left=S*T.minX;
+      const right=Math.max(...pieces.map(p=>S*p.lab.x+16+S*130*labK+10+labK*capLayout(p).w)),left=S*T.minX;
       shift=-(left+right)/2*ex}
     let base=sOff+Wa/2;
     if(!narrow&&!overlay){
@@ -1117,13 +1126,13 @@ const Hero = (()=>{
       // size, line width, the bounce's height and period (ms); alt: its size on smaller screens. (Three carets beside the
       // piece, flashing toward it, came before.)
       {const ap=GAME&&!gameFree&&!freeLay?pieces.find(q=>ORDER.indexOf(q.id)===gameAt):null;
-        if(ap&&ap.bb&&(ap.gk||0)>.01){const A=ARROW,k=narrow?A.alt:1,bm=Math.max(BLINK.width,BLINK.glowUp,BLINK.glowIn+BLINK.glow),
+        if(ap&&ap.bb&&(ap.gk||0)>.01){const A=ARROW,k=S1/sRef,bm=Math.max(BLINK.width,BLINK.glowUp,BLINK.glowIn+BLINK.glow),
             bv=(swayClk-T.blinkAt-bShift(ap.order*5+1))/1000/BLINK.period-(ap.order*5)/5*.1-bm/(1+2*bm),   // (the blink's clock, 0 at each of the piece's glow peaks)
             u=reduce?0:(((bv*2)%1)+1)%1,   // two bounces per glow: one landing as the piece glows brightest, one halfway to the next (it bounced every ARROW.per ms on its own)
            bo=Math.abs(Math.sin(Math.PI*u))**1.4;   // the bounce: up and back down, softly at the top
           const x=ap.bb.cx,tip=ap.bb.cy-(A.gap+A.h*bo)*k,top=tip-A.len*k,hs=A.head*k;
           ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=ap.gk*(1-eOut(clamp((ap.h||0)*5)));ctx.strokeStyle=ap.stroke;   // (fades out right as the piece is hovered: gone by a fifth of its turn to flat)
-          ctx.lineWidth=narrow?A.w*9/11:A.w;ctx.lineCap="round";ctx.lineJoin="round";
+          ctx.lineWidth=A.w*k;ctx.lineCap="round";ctx.lineJoin="round";
           const q=hs/5.5;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,tip-q);   // the head: a V, its tip only slightly rounded (ARROW.round; it was rounded like the menu caret)
           const c=ARROW.round*q,T0=tip+c/2;ctx.lineJoin=ARROW.round?"round":"miter";   // (a V with straight 45' arms, its corner rounded over c; the curve's visual tip lands on tip)
           ctx.moveTo(x-5.5*q,T0-5.5*q);if(c>0){ctx.lineTo(x-c,T0-c);ctx.quadraticCurveTo(x,T0,x+c,T0-c)}else ctx.lineTo(x,T0);ctx.lineTo(x+5.5*q,T0-5.5*q);ctx.stroke();ctx.restore()}}   // (round 0: a plain sharp corner, no zero-length curve)
@@ -1163,7 +1172,7 @@ const Hero = (()=>{
         // the text end (col) stays put apart from the hover extension
         // the line starts at the floating piece and ends at the box, which floats on its own; the line is a row of dots
         // that each drift a little, so it stays roughly straight between its two moving ends
-        const sg=p.right?1:-1,ax0=lcx+S*p.lab.x+sg*16;let ay=lcy+S*p.lab.y,col=cx+bfx+S*p.lab.x+sg*16+sg*S*130*f,cay=cy+bfy+S*p.lab.y;
+        const sg=p.right?1:-1,ax0=lcx+S*p.lab.x+sg*16;let ay=lcy+S*p.lab.y,col=cx+bfx+S*p.lab.x+sg*16+sg*S*130*labK*f,cay=cy+bfy+S*p.lab.y;
         let ax=p.ext?(p.right?p.ext[1]:p.ext[0])+sg*16:ax0;
         // the clicked piece's label stays while the camera zooms in: its box zooms with the scene (like the grid), its line
         // runs from the (drifting) piece's edge to it, and its dots keep blinking
@@ -1176,21 +1185,21 @@ const Hero = (()=>{
         else if(cam){zk=cam.Z;   // the other pieces' labels zoom with the camera too (their line still starts 16 px, zoomed, from the piece)
           const q=camPt([ax0,ay]);ay=q[1];ax=p.ext?(p.right?p.ext[1]:p.ext[0])+sg*16*zk:q[0];[col,cay]=camPt([col,cay])}
         screen();ctx.globalAlpha=labFade(p);ctx.fillStyle=dimK(p)?mix(p.lineC,PAGE_C,dimK(p)):p.lineC;   // dots: halfway between the piece's fill and stroke
-        dotK=zk;dotBK=1-eIO(clamp(p.dk||0));dotLine(ax,ay,col,cay,lp,p.order*5+1,t,Math.round(S*130/9));dotK=1;dotBK=1;   // (a locked chapter: no swell along its line, dotBK)   // dot count from the resting length (hover just spreads them)
+        dotK=zk*(1-(1-labK)*LAB_DOT);dotBK=1-eIO(clamp(p.dk||0));dotLine(ax,ay,col,cay,lp,p.order*5+1,t,Math.round(S*130*labK/9));dotK=1;dotBK=1;   // (a locked chapter: no swell along its line, dotBK)   // dot count from the resting length (hover just spreads them)
         
         // caption: a box like the menu sections (same fill, outline and corner radius), with "CHAPTER 01" in the small
         // section-title style, a divider under it, then the dot + chapter name in the menu-link style; it fades in as the
         // line arrives and its text types in
         // (drawn once into a small image and moved as a whole, so its text doesn't wobble while it floats)
         {const bA=clamp((lp-.8)/.2)*labFade(p);
-          if(bA>0){const L=capLayout(p),bs=1+BOX_GROW*clamp(p.bh||0),k0=bs*zk,bw=L.w*k0,bh=L.h*k0;   // (zk: zooming with the camera)
+          if(bA>0){const L=capLayout(p),bs=1+BOX_GROW*clamp(p.bh||0),k0=bs*zk*labK,bw=L.w*k0,bh=L.h*k0,lw0=L.sw*k0;   // (labK: smaller on narrower windows, its outline thinning with it)   // (zk: zooming with the camera)
             // hovering the box grows it (around the end of its line, so the line still meets it)
             const x0=p.right?col+10*zk:col-10*zk-bw,y0=cay-bh/2;
             const n=Math.floor(clamp((t-(t0+T.labelD*.8))/T.chStep/L.text.length)*L.text.length);   // letters typed so far
             // at rest: the crisp image at its own size; while growing: one image drawn at the full hover size, scaled smoothly
             // (re-drawing the text at every in-between size made it jitter)
             const fl=blinkEnd(p.order*5+1,t)*(1-eIO(clamp(p.dk||0))),lit=mix(p.stroke,"#ffffff",LIT),glow=p.glowC||(p.glowC=withL(p.stroke,GLOW_L));
-            const box=()=>{ctx.beginPath();ctx.roundRect(x0+L.sw*k0/2,y0+L.sw*k0/2,bw-L.sw*k0,bh-L.sw*k0,8*k0)};
+            const box=()=>{ctx.beginPath();ctx.roundRect(x0+lw0/2,y0+lw0/2,bw-lw0,bh-lw0,8*k0)};
             // the swell reaches the box: it glows in the same style as the chapter piece to open (GLOW_BLUR, GLOW_SPREAD,
             // GLOW_A, GLOW_PASSES, in the light glow color, the chapter color 60% toward white) and its fill tints toward that
             // color like the piece's top face (GLOW_TOP); only the glow is drawn (its shape far off screen, only its shadow lands here)
@@ -1201,7 +1210,7 @@ const Hero = (()=>{
             screen();ctx.globalAlpha=bA;ctx.fillStyle=mix(CAP.bg,lit,GLOW_TOP*fl);box();ctx.fill();
             // its outline: stroked live every frame at its true width (CAP.sw); a pre-drawn image moved between pixels got
             // resampled, which smeared it thicker, and snapping that image to whole pixels made it jump around
-            ctx.strokeStyle=dimK(p)?mix(p.stroke,PAGE_C,dimK(p)):p.stroke;ctx.lineWidth=L.sw*k0;box();ctx.stroke();ctx.globalAlpha=1;
+            ctx.strokeStyle=dimK(p)?mix(p.stroke,PAGE_C,dimK(p)):p.stroke;ctx.lineWidth=lw0;box();ctx.stroke();ctx.globalAlpha=1;
             capText(p,L,n,x0+CAP.padX*k0,y0+bh/2,k0,bA,dimK(p)?mix(p.stroke,PAGE_C,dimK(p)):p.stroke);   // its text, on top
             p.box=[x0,y0,x0+bw,y0+bh];   // the box only (hover target for its grow; not a link)
           }else p.box=null;
@@ -1365,7 +1374,11 @@ const Hero = (()=>{
       const nD=gameEnding||rewind&&flyOut?ORDER.length:gameAt,txt=String(nD).padStart(2,"0")+"/"+String(ORDER.length).padStart(2,"0");if(tagCountEl.textContent!==txt)tagCountEl.textContent=txt;   // chapters done: 00/04 ... 04/04 (04/04 through the finale, until it fades with the nav)
       const cc=nD?pieces.find(q=>q.id===ORDER[nD-1]).ink:"";if(tagCountEl._c!==cc){tagCountEl.style.color=cc;tagCountEl._c=cc}   // in the color of the chapter just completed (grey at 00)
       tagCountEl.style.opacity=navOut?1-navOut:"";tagCountEl.style.transition=navOut?"none":"";
-      if(!off&&tagHeadEl)tagCountEl.style.top=(tagHeadEl.offsetTop+tagHeadEl.offsetHeight+COUNT_GAP*parseFloat(getComputedStyle(tagCountEl).fontSize))+"px";
+      if(!off&&tagHeadEl){   // its baseline (the bottom of the digits) on the first grid line where the digits clear the tagline (the grid follows the tagline, fitSidebar)
+        const cfs=parseFloat(getComputedStyle(tagCountEl).fontSize),m=inkL||(inkL=document.createElement("canvas").getContext("2d"));m.font=`400 ${cfs}px "Proto Mono"`;
+        const mt=m.measureText("0"),A=mt.fontBoundingBoxAscent||cfs*.8,D=mt.fontBoundingBoxDescent||cfs*.2,bOff=(cfs-(A+D))/2+A,capH=mt.actualBoundingBoxAscent||cfs*.7;   // (line height 1: the baseline sits bOff below its top)
+        const g=GRIDINFO.g,j=Math.ceil((tagHeadEl.offsetTop+tagHeadEl.offsetHeight+COUNT_GAP*capH-GRIDINFO.oy)/g);
+        tagCountEl.style.top=(gridRow(j)-bOff).toFixed(2)+"px"}
         // line its first digit's ink up with the tagline's first letter (the same left edge, but the big letters' side bearing is wider)
         const hs=parseFloat(getComputedStyle(tagHeadEl).fontSize),cs=parseFloat(getComputedStyle(tagCountEl).fontSize),c0=(tagHeadEl.textContent.trim()[0]||"F"),key=hs+"|"+cs+"|"+c0+"|"+(document.fonts?document.fonts.status:"");
         if(tagCountEl._k!==key){tagCountEl._k=key;const m=inkL||(inkL=document.createElement("canvas").getContext("2d")),bear=(ch,s)=>{m.font=`400 ${s}px "Proto Mono"`;return -m.measureText(ch).actualBoundingBoxLeft};
@@ -1587,7 +1600,7 @@ function route(){
     homeV.classList.add("on"); document.getElementById("chapter").classList.remove("on"); document.documentElement.classList.add("home-on");
     document.title = "About — Brand [Dis]assembly"; window.scrollTo(0, 0);
     const ab = document.getElementById("about"), gr = document.getElementById("abGrid");
-    ab.scrollTop = 0; gr.style.setProperty("--g", GRIDINFO.g + "px"); gr.style.setProperty("--gy", (GRIDINFO.oy || 0) + "px");   // (the home page's grid: same squares, same rows)
+    ab.scrollTop = 0; gr.style.setProperty("--g", ABGRID.g + "px"); gr.style.setProperty("--gy", (ABGRID.oy || 0) + "px");   // (the home page's grid: same squares, same rows)
     if (abLayout) abLayout();   // line the box, its tabs, the lines, squares and button up with the grid (end of this file)
     for (const e of [ab, gr]){ e.classList.remove("rev"); void e.offsetWidth; if (!matchMedia("(prefers-reduced-motion: reduce)").matches) e.classList.add("rev"); }   // the grid spreads out from the middle, the text fades in
     document.dispatchEvent(new Event("burger-close"));
@@ -1702,11 +1715,11 @@ function menuSeq(){
 // The grid's columns start at the left edge and a whole number fit across the screen; its rows are shifted to the panel.
 // The panel is 11 squares wide (phones: all but one), starts just below a grid line and ends on one, so its outline
 // touches a grid line on the top, right and bottom at every screen size.
-function fitSidebar(){
+function fitSidebar0(){
   const side = document.getElementById("sidebar"), home = document.getElementById("home");
   const W = home.clientWidth, Hh = home.clientHeight;
   if (W < GRID || Hh < GRID) return;   // home page hidden (on a chapter page) or not laid out yet: keep the last grid
-  GRIDINFO.n = Math.max(1, Math.round(W / GRID)); GRIDINFO.g = W / GRIDINFO.n;
+  GRIDINFO.n = Math.max(1, Math.round(W / gridTarget)); GRIDINFO.g = W / GRIDINFO.n;
   const g = GRIDINFO.g, L = gridLine;
   side.style.height = side.style.top = side.style.bottom = side.style.margin = "";
   home.classList.toggle("narrow", isNarrow());
@@ -1739,6 +1752,40 @@ function fitSidebar(){
   const top = gridRow(0) + 1;                                                                          // just below that line
   Object.assign(side.style, { top: top + "px", bottom: "auto", margin: "0", height: (gridRow(rows) - top) + "px" });
 }
+// the home page's grid follows the top-left title (Four parts. / One brand.): one square per line of the title (its line
+// height, so it scales with the title), the rows shifted so the bottom of each line's capitals (its baseline) sits on a
+// grid line; the columns still start at the screen's left edge. Measured on an invisible copy of the title (#tagProbe),
+// since the real one moves to the middle of the screen on the end page and is hidden on the About page. The About page
+// keeps the old grid (ABGRID: about 24 px squares, a whole number across), which its layout is built on.
+const ABGRID = { g: 24, n: 1, oy: 0 };
+let tagProbe = null, tagGridLast = null;
+function fitSidebar(){
+  fitSidebar0(); Object.assign(ABGRID, GRIDINFO);
+  const home = document.getElementById("home"), W = home.clientWidth;
+  if (!tagProbe){ tagProbe = document.createElement("p"); tagProbe.className = "tag-head"; tagProbe.id = "tagProbe"; tagProbe.setAttribute("aria-hidden", "true"); tagProbe.style.visibility = "hidden"; tagProbe.style.pointerEvents = "none";
+    tagProbe.innerHTML = 'F<span style="display:inline-block;width:0;height:0"></span>'; home.appendChild(tagProbe); }
+  const r = tagProbe.getBoundingClientRect(), hr = home.getBoundingClientRect();
+  if (r.height > 0 && W > 0){ const cs = getComputedStyle(tagProbe); let lh = cs.lineHeight.endsWith("px") ? parseFloat(cs.lineHeight) : parseFloat(cs.fontSize) * 1.05,
+      base = tagProbe.firstElementChild.getBoundingClientRect().bottom - hr.top;   // (let: see the nav snap below)   // (an empty inline-block sits on the baseline)
+    // the top-left nav's bottom outline on a grid line too: the gap between it and the title is rounded to whole squares
+    // (--tagSnap nudges the title, and with it the counter, up or down by up to half a square; at least one square apart)
+    const bar = document.getElementById("altBar"), br = bar && bar.offsetParent ? bar.getBoundingClientRect() : null;
+    if (br && br.height > 0 && lh >= 4){ const snap0 = parseFloat(home.style.getPropertyValue("--tagSnap")) || 0, b0 = base - snap0,
+        navB = br.bottom - hr.top - .675 * br.height / bar.offsetHeight, d = b0 - navB, snap = Math.max(lh, Math.round(d / lh) * lh) - d;
+      home.style.setProperty("--tagSnap", snap.toFixed(2) + "px"); base = b0 + snap; }
+    if (lh >= 4) tagGridLast = { g: lh, oy: ((base % lh) + lh) % lh }; }
+  if (tagGridLast && W > 0){ GRIDINFO.g = tagGridLast.g; GRIDINFO.n = W / tagGridLast.g; GRIDINFO.oy = Math.round(tagGridLast.oy * GRID_DPR()) / GRID_DPR(); }
+  // the bottom corners on the grid too: GET THE BOOK's bottom outline moves to the nearest grid line (never closer than
+  // 10 px to the bottom edge), and the wordmark, copyright, SKIP TO END and the bottom feather move with it (--botSnap)
+  const cta = document.getElementById("zoomCta");
+  if (tagGridLast && cta && cta.offsetParent){ const cr = cta.getBoundingClientRect(), hr2 = home.getBoundingClientRect(), Hh = home.clientHeight;
+    if (cr.height > 0){ const g = GRIDINFO.g, oy = GRIDINFO.oy, snap0 = parseFloat(home.style.getPropertyValue("--botSnap")) || 0,
+        sw = 1.35 * (home.classList.contains("alt") ? (parseFloat(home.style.getPropertyValue("--ak")) || 1) : 1),
+        b0 = cr.bottom - hr2.top - sw / 2 - snap0;
+      let j = Math.round((b0 - oy) / g); while (j > 0 && Hh - (oy + j * g + sw / 2) < 10) j--;
+      home.style.setProperty("--botSnap", (gridRow(j) - b0).toFixed(2) + "px"); } }
+}
+if (document.fonts){ document.fonts.ready.then(fitSidebar); document.fonts.addEventListener("loadingdone", fitSidebar); }
 // the panel's outline: one path along its top, right and bottom edges, drawn just inside the panel (so it touches the grid
 // lines outside it), bulging out around the collapse tab (24 × 72, centered)
 function buildEdge(){ fitSidebar(); }   // (the panel's outline is plain CSS now; the collapse tab was removed)
@@ -1803,9 +1850,10 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
     seqT.push(setTimeout(()=>bs.forEach(b=>{ b.classList.remove("mglow"); void b.offsetWidth; b.classList.add("mglow"); b.addEventListener("animationend", ()=>b.classList.remove("mglow"), {once:true}); }), MENU_LAP_AT + LAP.dur + MENU_GLOW_GAP)); };
   const openW = ()=>Math.round(menu.offsetLeft + menu.offsetWidth + 9.35);   // (+ the right padding, which includes the outline; whole px, so the outline's right side sits on the pixels the same way as its left)
   const fit = ()=>{ const bar = document.getElementById("altBar"); if (!bar.offsetParent) return;
-    const room = innerWidth - 2*bar.offsetLeft, base = document.getElementById("home").classList.contains("alt") ? 9/11 : 1,   // smaller screens: 9/11 size, like GET THE BOOK and the wordmark
+    const room = innerWidth - 2*bar.offsetLeft, base = document.getElementById("home").classList.contains("alt") ? altK() : 1,   // smaller screens: 9/11 size on phones, growing smoothly to full size at ALT_W, like GET THE BOOK and the wordmark (--ak)
       k = Math.min(base, room/openW());
-    bar.style.transform = k < 1 ? `scale(${k.toFixed(4)})` : ""; };
+    bar.style.transform = k < 1 ? `scale(${k.toFixed(4)})` : "";
+    document.getElementById("home").style.setProperty("--ak", k.toFixed(4)); fitSidebar(); };   // (fitSidebar: the grid follows the title, which moves with --ak)   // (GET THE BOOK, the wordmark, copyright, SKIP TO END and the tagline's spot follow the bar's own scale, so GET THE BOOK is always as tall as the menu's buttons, even where the bar shrinks further to fit)
   addEventListener("resize", fit); document.addEventListener("alt-change", fit); if (document.fonts) document.fonts.ready.then(fit);
   btn.addEventListener("click", e=>{ e.stopPropagation(); const opening = !menu.classList.contains("open"); set(opening); });
   logo.addEventListener("click", e=>{ e.stopPropagation(); const opening = !menu.classList.contains("open"); set(opening);
@@ -1987,8 +2035,18 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
 {const ol=document.getElementById("abParts");
   if(ol)ol.innerHTML=ORDER.map(id=>{const c=CHAPTERS[id],k={strategy:"orange",language:"green",visuals:"yellow",application:"purple"}[id];
     return `<li style="--c:var(--${k==="yellow"?"yellow-ink":k});--cf:var(--${k}-fill)"><i class="sw" style="border-color:var(--${k})"></i><span><span class="nm">${c.name}</span><span class="d">${c.desc}</span></span></li>`}).join("")}
+// each chapter description on the About page is set on exactly two lines, as equal in length as possible with the first
+// the longer one (measured in its own font; split again whenever a font finishes loading)
+{const cv=document.createElement("canvas").getContext("2d");
+  const split=()=>document.querySelectorAll("#abParts .d").forEach(d=>{const t=d.dataset.t||(d.dataset.t=d.textContent),w=t.split(" ");if(w.length<2)return;
+    const cs=getComputedStyle(d);cv.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    let best=-1,bd=1e9,alt=1,ad=1e9;
+    for(let k=1;k<w.length;k++){const a=cv.measureText(w.slice(0,k).join(" ")).width,b=cv.measureText(w.slice(k).join(" ")).width,df=a-b;
+      if(df>=0&&df<bd){bd=df;best=k}if(Math.abs(df)<ad){ad=Math.abs(df);alt=k}}
+    const k=best>0?best:alt;d.innerHTML=`<span class="ln1">${w.slice(0,k).join(" ")}</span><br><span class="ln2">${w.slice(k).join(" ")}</span>`});
+  split();if(document.fonts){document.fonts.ready.then(split);document.fonts.addEventListener("loadingdone",split)}}
 
-// About page, lined up with the background grid (the home page's squares, GRIDINFO): the grid scrolls with the text
+// About page, lined up with the background grid (the home page's squares, ABGRID): the grid scrolls with the text
 // (its fade toward the corners stays fixed to the screen), and every line and shape sits on a grid line:
 // - the box: left, top, right and bottom edges on grid lines (a whole number of squares wide and tall; its padding is
 //   AB_PAD squares, a little more where needed to bring the lines below onto the grid)
@@ -2014,7 +2072,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     box=about&&about.querySelector(".ab-main"),path=box&&box.querySelector(".ab-frame path");
   if(!path)return ()=>{};
   let sq={n:1,m:1,p:2};   // the box's size in squares (across, down)
-  const draw=()=>{const g=GRIDINFO.g,W=box.offsetWidth,H=box.offsetHeight;if(!W||!H)return;
+  const draw=()=>{const g=ABGRID.g,W=box.offsetWidth,H=box.offsetHeight;if(!W||!H)return;
     if(AB_FRAME==="none"){path.setAttribute("d","");return}
     if(AB_FRAME==="line"){const p=sq.p*g;path.setAttribute("d",`M.5 ${(p+.5).toFixed(2)}V${(H-p+.5).toFixed(2)}`);return}
     const {span,r}=AB_NOTCH,d=g/2,f=d/2,x0=.5,y0=.5,x1=W+.5,y1=H+.5,cx=(x0+x1)/2,cy=(y0+y1)/2,
@@ -2038,16 +2096,16 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
   // Each line is on its exact spot, rounded to the screen's pixels (lineY), and moves with the text as it scrolls.
   const cv=document.createElement("canvas");cv.className="ab-cv";gr.appendChild(cv);const cx=cv.getContext("2d");
   // under AB_NOGRID px wide there's no grid at all: none is drawn and nothing is snapped (the page keeps its plain CSS layout)
-  const GS=()=>GRIDINFO.g,noGrid=()=>about.clientWidth<AB_NOGRID;
-  const lineY=j=>Math.round(((GRIDINFO.oy||0)+j*GS())*GRID_DPR())/GRID_DPR();   // grid row j's line, in the scrolling page
+  const GS=()=>ABGRID.g,noGrid=()=>about.clientWidth<AB_NOGRID;
+  const lineY=j=>Math.round(((ABGRID.oy||0)+j*GS())*GRID_DPR())/GRID_DPR();   // grid row j's line, in the scrolling page
   const scroll=()=>{const r=GRID_DPR(),W=gr.clientWidth,H=gr.clientHeight,g=GS(),st=about.scrollTop;if(!W||!H)return;
     if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
     cx.setTransform(r,0,0,r,0,0);cx.clearRect(0,0,W,H);if(noGrid())return;cx.fillStyle="rgba(179,176,170,.09)";   // (the home grid's GRID_COLOR)
     const colX=i=>Math.round(i*g*r)/r;for(let i=0;colX(i)<W;i++)cx.fillRect(colX(i),0,1/r*Math.round(r),H);
-    const oy=GRIDINFO.oy||0;for(let j=Math.floor((st-oy)/g)-1;;j++){const y=Math.round((lineY(j)-st)*r)/r;if(y>H)break;if(y>-1)cx.fillRect(0,y,W,1/r*Math.round(r))}};   // the grid moves with the text
+    const oy=ABGRID.oy||0;for(let j=Math.floor((st-oy)/g)-1;;j++){const y=Math.round((lineY(j)-st)*r)/r;if(y>H)break;if(y>-1)cx.fillRect(0,y,W,1/r*Math.round(r))}};   // the grid moves with the text
   about.addEventListener("scroll",scroll,{passive:true});
   const layout=()=>{if(!document.getElementById("home").classList.contains("about-on"))return;
-    fitSidebar();const g=GRIDINFO.g,oy=GRIDINFO.oy||0,Wv=about.clientWidth,Hv=about.clientHeight;
+    fitSidebar();const g=ABGRID.g,oy=ABGRID.oy||0,Wv=about.clientWidth,Hv=about.clientHeight;
     scroll();
     if(noGrid()){   // no grid: undo every adjustment, back to the plain layout from style.css
       for(const el of [box,...box.querySelectorAll(".ab-title,.ab-lead,.ab-sec,.ab-parts li,.ab-author,.ab-author p,.ab-author .ab-btns")])
@@ -2129,3 +2187,13 @@ document.querySelectorAll('a[href="#about"]').forEach(a=>a.addEventListener("cli
   if (!ABOUT_FLY || current !== "home") return;
   e.preventDefault(); Hero.aboutFly(()=>{ location.hash = "about"; });
 }));
+
+// the alternate look (smaller screens) scales its nav, tagline position, wordmark, copyright, SKIP TO END and GET THE BOOK
+// smoothly with the window's width: 9/11 at ALT_K_LO px wide and under, growing evenly to full size at ALT_W (where the
+// wide look starts), so nothing jumps at the switch; --ak on #home is used in style.css, altK() by the menu's fit()
+const ALT_K_LO = 400;
+function altK(){ const w = document.getElementById("home").clientWidth || innerWidth;
+  return Math.min(1, Math.max(9/11, 9/11 + (2/11) * (w - ALT_K_LO) / (ALT_W - ALT_K_LO))); }
+{const setAk = ()=>{ const b = document.getElementById("altBar"); if (b && b.offsetParent) return;   // (while the bar is shown, its fit() sets --ak to its own scale)
+    document.getElementById("home").style.setProperty("--ak", altK().toFixed(4)); };
+  addEventListener("resize", setAk); setAk();}

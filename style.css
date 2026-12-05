@@ -52,7 +52,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
    distance + its ~32 px height), then feathering out to transparent over 18 px; over the canvas and caption text, under
    the buttons; clicks pass through */
 .bottom-fade{display:none}
-#home .bottom-fade{display:block;position:absolute;left:0;right:0;bottom:0;z-index:1;pointer-events:none;--solid:calc(clamp(14px,3vw,28px) + 27.8px);
+#home .bottom-fade{display:block;position:absolute;left:0;right:0;bottom:0;z-index:1;pointer-events:none;--solid:calc(clamp(14px,3vw,28px) + 27.8px - var(--botSnap,0px));
   height:calc(var(--solid) + 14.7px);background:linear-gradient(to top,var(--bg) 0,var(--bg) var(--solid),rgb(253 252 247 / 0) 100%);transition:opacity .6s ease}
 #home .bottom-fade.gone{opacity:0}
 #home:not(.alt) .bottom-fade{display:none}   /* only in the alternate look (smaller screens, names on the pieces) */
@@ -135,22 +135,22 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .alt-mark:hover{color:var(--brand-grey)}
 #home .alt-mark .lc{display:inline-block;transition:color .3s ease,transform .24s cubic-bezier(.45,0,.35,1)}   /* the wordmark's letters (wide screens: hover colors them in the chapter colors, script.js end) */
 .alt-mark:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
-#home .alt-mark{left:clamp(14px,3vw,32px);translate:none;bottom:calc(clamp(14px,3vw,28px) + 14.5px)}   /* (wordmark + copyright centered as a pair on GET THE BOOK's middle) */   /* bottom left on every screen size, level with the middle of GET THE BOOK (bottom right) */   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
+#home .alt-mark{left:clamp(14px,3vw,32px);translate:none;bottom:calc(clamp(14px,3vw,28px) + 14.5px - var(--botSnap,0px))}   /* (wordmark + copyright centered as a pair on GET THE BOOK's middle) */   /* bottom left on every screen size, level with the middle of GET THE BOOK (bottom right) */   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
 /* the copyright under the wordmark: left aligned with it, smaller (9 px) and lighter (the nav grey #cdcac4), 3 px below it */
 .copy{display:none}
-#home .copy{display:block;position:absolute;z-index:2;margin:0;left:clamp(14px,3vw,32px);bottom:calc(clamp(14px,3vw,28px) + 4.5px);
+#home .copy{display:block;position:absolute;z-index:2;margin:0;left:clamp(14px,3vw,32px);bottom:calc(clamp(14px,3vw,28px) + 4.5px - var(--botSnap,0px));
   font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;font-size:9px;line-height:9px;color:#cdcac4;white-space:nowrap;pointer-events:none;transition:opacity .6s ease}
 #home .copy.gone{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #home .copy .cs{margin-right:.15em}   /* a little more room between the © and the year */
 /* smaller screens (the alternate look): the wordmark and copyright are smaller (9 px and 7.5 px, were 11 and 9), still
    centered together as a pair on GET THE BOOK's middle */
-#home.alt .alt-mark{font-size:9px;bottom:calc(clamp(14px,3vw,28px) + 11.8px)}
-#home.alt .copy{font-size:7.5px;line-height:7.5px;bottom:calc(clamp(14px,3vw,28px) + 3.6px)}
+#home.alt .alt-mark{font-size:calc(11px*var(--ak));bottom:calc(clamp(14px,3vw,28px) + 14.5px*var(--ak) - var(--botSnap,0px))}   /* (--ak: 9/11 at 400 px wide and under, growing evenly to 1 at 800 px, where the wide look starts: set by script.js) */
+#home.alt .copy{font-size:calc(9px*var(--ak));line-height:calc(9px*var(--ak));bottom:calc(clamp(14px,3vw,28px) + 4.5px*var(--ak) - var(--botSnap,0px))}
 /* the tagline header: under the top-left circle (its height: 26 + 2 x 7.35 px, + 32 px), left edges lined up, two lines;
    Proto Mono Regular, tracking -50, bigger on bigger screens */
 .tag-head{display:none}
 #home .tag-head{display:block;position:absolute;z-index:2;margin:0;
-  left:round(clamp(14px,3vw,32px),1px);top:calc(round(clamp(14px,3vw,28px),1px) + 40.7px + 32px);
+  left:round(clamp(14px,3vw,32px),1px);top:calc(round(clamp(14px,3vw,28px),1px) + 40.7px + var(--tagGap) + var(--tagSnap,0px));
   font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;word-spacing:-.25em;font-size:clamp(20px,2.75vw,48px);line-height:1.05;
   color:var(--line);white-space:nowrap;pointer-events:none;transition:opacity .4s ease}   /* --line #9d9b97: between the nav's light grey and --ink */
 #home .tag-head .tag-dark{color:var(--ink)}   /* "One brand." in the darker text grey (#5f5e5b); "Four parts." stays --line */
@@ -407,15 +407,15 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 
 /* GET THE BOOK, bottom right on every screen size (same corner distance as the circle top left and the wordmark bottom
    left); the menu's blue button style; appears with the nav (T.logo) and stays while a piece is zoomed in */
-#zoomCta{position:absolute;right:round(clamp(14px,3vw,32px),1px);bottom:round(clamp(14px,3vw,28px),1px);z-index:2;display:inline-block;
+#zoomCta{position:absolute;right:round(clamp(14px,3vw,32px),1px);bottom:calc(round(clamp(14px,3vw,28px),1px) - var(--botSnap,0px));z-index:2;display:inline-block;
   padding:8px 11px;font-size:12px;white-space:nowrap;--cta-line:hsl(200 25% 55%);--cta-line-hi:hsl(200 25% 55%);color:var(--cta-line);transition:opacity .6s ease,box-shadow .5s cubic-bezier(.45,0,.35,1)}
 #zoomCta.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #zoomCta:hover,#zoomCta:focus-visible{background:var(--cta-fill);box-shadow:0 0 8px 1px var(--cta-glow)}
 #zoomCta .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}
 /* smaller screens (the alternate look): scaled down by the same amount as the wordmark (9/11): text, padding and corners */
-#home.alt #zoomCta{font-size:9.8px;padding:6.55px 9px;border-radius:4.9px}
-#home.alt #zoomCta .btn-line rect{stroke-width:1.1;x:.55px;y:.55px;width:calc(100% - 1.1px);height:calc(100% - 1.1px);rx:4.35px}   /* outline 9/11 too (1.35 → 1.1 px), like the nav's */
-#home.alt .tag-head{top:calc(round(clamp(14px,3vw,28px),1px) + 33.3px + 32px)}   /* the top-left nav is 9/11 size here (script.js, fit()): the tagline keeps its 32 px gap under it */
+#home.alt #zoomCta{font-size:calc(12px*var(--ak));padding:calc(8px*var(--ak)) calc(11px*var(--ak));border-radius:calc(6px*var(--ak))}
+#home.alt #zoomCta .btn-line rect{stroke-width:calc(1.35px*var(--ak));x:calc(.675px*var(--ak));y:calc(.675px*var(--ak));width:calc(100% - 1.35px*var(--ak));height:calc(100% - 1.35px*var(--ak));rx:calc(5.325px*var(--ak))}   /* outline 9/11 too (1.35 → 1.1 px), like the nav's */
+#home.alt .tag-head{top:calc(round(clamp(14px,3vw,28px),1px) + 40.7px*var(--ak) + var(--tagGap) + var(--tagSnap,0px))}   /* the top-left nav is 9/11 size here (script.js, fit()): the tagline keeps its 32 px gap under it */
 /* opening the top-left menu: after the buttons' outline laps, ABOUT and PORTFOLIO glow once together, in their own
    colors, like their hover glow (narrow, outside only); in and out over 1.6 s */
 .burger-menu .side-cta.mglow{animation:menuGlow 1.6s cubic-bezier(.45,0,.35,1) both}
@@ -427,12 +427,12 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #home .tag-head.tflash,#home .tag-head.tflash *{animation:tagFlash .45s cubic-bezier(.45,0,.35,1) 2}
 @keyframes tagFlash{50%{color:var(--orange)}}   /* played twice; the start and end are each letter's own gray (with no keyframe between the two flashes, it stayed orange: one long flash) */
 /* SKIP TO END (bottom right, 14 px left of GET THE BOOK; its right edge is set by script.js): a text label, not a button (it was GET THE BOOK's button style in the wordmark's grey) */
-#skipGame{position:absolute;bottom:calc(round(clamp(14px,3vw,28px),1px) + 10.7px);z-index:2;display:inline-block;margin:0;padding:0;border:0;background:none;cursor:pointer;
+#skipGame{position:absolute;bottom:calc(round(clamp(14px,3vw,28px),1px) + 10.7px - var(--botSnap,0px));z-index:2;display:inline-block;margin:0;padding:0;border:0;background:none;cursor:pointer;
   font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;font-size:9px;line-height:9px;color:#cdcac4;white-space:nowrap;
   transition:opacity .6s ease,color .3s ease}   /* a plain text label like the copyright (9 px, its light grey), centered on GET THE BOOK's middle; darker grey on hover */
 #skipGame.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #skipGame:hover,#skipGame:focus-visible{color:var(--line);outline:none}
-#home.alt #skipGame{font-size:7.5px;line-height:7.5px;bottom:calc(round(clamp(14px,3vw,28px),1px) + 8.7px)}
+#home.alt #skipGame{font-size:calc(9px*var(--ak));line-height:calc(9px*var(--ak));bottom:calc(round(clamp(14px,3vw,28px),1px) + 10.7px*var(--ak) - var(--botSnap,0px))}
 /* the game done (#home .tag-head.mid): the title BRAND / [DIS]ASSEMBLY in the middle of the screen, lines centered, nudged up
    by half the button + gap under it so the two sit centered as a pair */
 #home .tag-head.mid,#home.alt .tag-head.mid{left:50%;top:calc(50% - 23px);transform:translate(-50%,-50%);text-align:center}
@@ -642,3 +642,9 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 *{-webkit-tap-highlight-color:transparent}
 /* the About page: "Oleg Yershov" is never split across two lines */
 #home .ab-author .ab-nm{white-space:nowrap}
+/* the About page's chapter descriptions: always exactly two lines (split in script.js), each line kept whole */
+#home .ab-parts .d .ln1,#home .ab-parts .d .ln2{white-space:nowrap}
+/* the alternate look's nav, tagline position, wordmark, copyright, SKIP TO END and GET THE BOOK scale smoothly with the window (--ak, set by script.js) instead of jumping to 9/11 at the switch */
+#home{--ak:.81818}
+/* the gap between the top-left nav and the tagline (with the counter under it) narrows with the window: 32 px on big screens, down to 16 px on phones */
+#home{--tagGap:clamp(16px,calc(8px + 1.7vw),32px)}
