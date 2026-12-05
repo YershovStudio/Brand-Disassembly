@@ -1926,7 +1926,7 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
   const navGrid = k=>{ const bar = document.getElementById("altBar"), clip = bar.querySelector(".bar-clip");
     if (!menu.classList.contains("open")) return;   // (closed: the spacing is reset by set() once the close has finished)
     const W0 = openW(), home = document.getElementById("home"), L = bar.getBoundingClientRect().left - home.getBoundingClientRect().left,
-      g = GRIDINFO.g, ox = GRIDINFO.ox || 0, r0 = L + (W0 - .675) * k, target = ox + Math.ceil((r0 - ox - .01) / g) * g,
+      g = GRIDINFO.g, ox = GRIDINFO.ox || 0, r0 = L + (W0 - .675) * k, tg = ox + Math.ceil((r0 - ox - .01) / g) * g, target = tg > home.clientWidth - L + .01 ? r0 : tg,   /* (never past the screen padding on the right, the same distance from the right edge as the bar has from the left: if the next grid line is beyond it, no extra) */
       extra = Math.max(0, (target - L) / k + .675 - W0), n = Math.max(1, menu.querySelectorAll(".side-cta").length), d = 14 + extra / n;
     navExtra = extra; menu.style.gap = d + "px"; if (clip) clip.style.gap = d + "px"; bar.style.width = (W0 + extra) + "px"; };
   const fit = ()=>{ const bar = document.getElementById("altBar"); if (!bar.offsetParent) return;
