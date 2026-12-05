@@ -171,7 +171,7 @@ const Hero = (()=>{
     lines:[{t:"ASSEMBLY",x:196,y:238,s:44,ls:-2.2,w:400,al:"c"}]},
    {id:"visuals",k:3,fill:"#fdf6e2",stroke:"#d9bb4f",ink:"#c2a434",dir:[-1,1],rot:14,order:2,right:true,
     lines:[]}   // no tagline on this piece (it arrives blank); to bring one back (it types in):
-    // lines:[{t:"FOUR PARTS.",x:-32,y:48,s:20,ls:-1,al:"r"},{t:"EVERY BRAND.",x:-32,y:74,s:20,ls:-1,al:"r"}]
+    // lines:[{t:"FOUR PARTS.",x:-32,y:48,s:20,ls:-1,al:"r"},{t:"ONE BRAND.",x:-32,y:74,s:20,ls:-1,al:"r"}]
   ];
   pieces.forEach(p=>{p.side=mix(p.fill,p.stroke,.38);p.lineC=mix(p.fill,p.stroke,.5);p.h=0;p.focus=false;
     const c=CHAPTERS[p.id];p.ch=`CH.${c.n} — ${c.name}`;p.desc=c.desc});
@@ -1052,8 +1052,8 @@ const Hero = (()=>{
     if(cornerEl){cornerEl.classList.toggle("gone",t<T.logo);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
     if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
     if(zoomCta)zoomCta.classList.toggle("gone",t<T.logo);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click
-    for(const id of ["altBar","altMark","tagHead"]){const el=document.getElementById(id);el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut&&id!=="altMark"?1-navOut:"";   // (the wordmark bottom left never fades on a click)
-      el.style.transition=navOut&&id!=="altMark"?(id==="altBar"?"width .4s cubic-bezier(.45,0,.35,1)":"none"):""}   // (their CSS opacity transition would make the fade lag behind)   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
+    for(const id of ["altBar","altMark","tagHead","bottomFade"]){const el=document.getElementById(id),keep=id==="altMark"||id==="bottomFade";el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut&&!keep?1-navOut:"";   // (the wordmark bottom left and the bottom feather never fade on a click)
+      el.style.transition=navOut&&!keep?(id==="altBar"?"width .4s cubic-bezier(.45,0,.35,1)":"none"):""}   // (their CSS opacity transition would make the fade lag behind)   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
     if(burgerEl){burgerEl.classList.toggle("gone",t<T.logo);burgerEl.style.opacity=navOut?1-navOut:"";
       if(navOut||t<T.logo)document.dispatchEvent(new Event("burger-close"))}
     {const q=sideProg(t)*(1-navOut);
