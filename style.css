@@ -132,16 +132,24 @@ html.home-on body{position:fixed;inset:0;min-height:0}
   --nav-grey:#cdcac4;color:var(--line);font-size:11px;transition:opacity .6s ease,color .2s}   /* the nav's light grey, centered at the bottom */
 .alt-mark span{font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em}
 .alt-mark:hover{color:var(--brand-grey)}
+#home .alt-mark .lc{display:inline-block;transition:color .3s ease,transform .24s cubic-bezier(.45,0,.35,1)}   /* the wordmark's letters (wide screens: hover colors them in the chapter colors, script.js end) */
 .alt-mark:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
-#home .alt-mark{left:clamp(14px,3vw,32px);translate:none;bottom:calc(clamp(14px,3vw,28px) + 9px)}   /* bottom left on every screen size, level with the middle of GET THE BOOK (bottom right) */   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
+#home .alt-mark{left:clamp(14px,3vw,32px);translate:none;bottom:calc(clamp(14px,3vw,28px) + 14.5px)}   /* (wordmark + copyright centered as a pair on GET THE BOOK's middle) */   /* bottom left on every screen size, level with the middle of GET THE BOOK (bottom right) */   /* wide screens: the wordmark bottom left (same corner distance as the circle top left); centered in the alternate look */
+/* the copyright under the wordmark: left aligned with it, smaller (9 px) and lighter (the nav grey #cdcac4), 3 px below it */
+.copy{display:none}
+#home .copy{display:block;position:absolute;z-index:2;margin:0;left:clamp(14px,3vw,32px);bottom:calc(clamp(14px,3vw,28px) + 4.5px);
+  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;font-size:9px;line-height:9px;color:#cdcac4;white-space:nowrap;pointer-events:none;transition:opacity .6s ease}
+#home .copy.gone{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+#home .copy .cs{margin-right:.15em}   /* a little more room between the © and the year */
 /* the tagline header: under the top-left circle (its height: 26 + 2 x 7.35 px, + 32 px), left edges lined up, two lines;
    Proto Mono Regular, tracking -50, bigger on bigger screens */
 .tag-head{display:none}
 #home .tag-head{display:block;position:absolute;z-index:2;margin:0;
   left:round(clamp(14px,3vw,32px),1px);top:calc(round(clamp(14px,3vw,28px),1px) + 40.7px + 32px);
-  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;font-size:clamp(20px,2.25vw,36px);line-height:1.05;
+  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;word-spacing:-.25em;font-size:clamp(20px,2.25vw,36px);line-height:1.05;
   color:var(--line);white-space:nowrap;pointer-events:none;transition:opacity .4s ease}   /* --line #9d9b97: between the nav's light grey and --ink */
 #home .tag-head .tag-dark{color:var(--ink)}   /* "One brand." in the darker text grey (#5f5e5b); "Four parts." stays --line */
+#home .tag-head .kp{font-weight:inherit;margin-left:-.15em}   /* the periods sit 0.15 em closer to the letter before them (like the bracket kerning) */
 #home .tag-head.gone{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #home .alt-bar.gone,#home .alt-mark.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 .alt-logo{display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;color:var(--brand-grey);cursor:pointer;transition:color .2s}

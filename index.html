@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="preload" href="fonts/ProtoMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=93">
+<link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
 
@@ -45,11 +45,13 @@
   <div class="alt-bar gone" id="altBar">
     <svg class="bar-line" aria-hidden="true"><rect/></svg>
     <div class="bar-clip"><button class="alt-logo" id="altLogo" type="button" aria-controls="burgerMenu" aria-expanded="false" aria-label="Menu"><svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg><svg class="logo-caret" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 5.5 L5.8 8.9 Q8 11.4 10.2 8.9 L13.5 5.5"/></svg></button>
-    <nav class="burger-menu" id="burgerMenu" aria-label="Menu"><a class="side-cta cta-orange lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><!-- POSTER (removed for now; uncomment to bring it back): <a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a> --><a class="side-cta lined" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a></nav></div>
+    <nav class="burger-menu" id="burgerMenu" aria-label="Menu"><a class="side-cta cta-orange lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><!-- POSTER (removed for now; uncomment to bring it back): <a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a> --><a class="side-cta cta-green lined" href="https://yershovstudio.github.io/design-portfolio/" target="_blank" rel="noopener">PORTFOLIO<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><!-- GET THE BOOK (replaced by PORTFOLIO; it's always bottom right): <a class="side-cta lined" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a> --></nav></div>
   </div>
   <!-- top left, under the circle: the book's tagline as a header, on two lines -->
-  <p class="tag-head gone" id="tagHead">Four parts.<br><span class="tag-dark">One brand.</span></p>
+  <p class="tag-head gone" id="tagHead">Four parts<b class="kp">.</b><br><span class="tag-dark">One brand<b class="kp">.</b></span></p>
   <a class="alt-mark gone" id="altMark" href="#" aria-label="Brand [Dis]assembly, replay"><span>BRAND <b class="br-o">[</b>DIS<b class="br-c">]</b>ASSEMBLY</span></a>
+  <!-- bottom left, under the wordmark: copyright -->
+  <p class="copy gone" id="copyLine"><span class="cs">&copy;</span>2026 Oleg Yershov</p>
   <!-- narrow screens (< 1150 px): framed logo button at the top left; clicking it drops the menu down underneath -->
   <button class="menu-btn" id="menuBtn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">
     <svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg>
@@ -116,6 +118,6 @@
 </div>
 
 <script src="fonts/proto-mono-regular-paths.js?v=2"></script>
-<script src="script.js?v=243"></script>
+<script src="script.js?v=262"></script>
 </body>
 </html>

@@ -98,7 +98,7 @@ function buildMini(){
    HOME HERO — the animated title that turns into
    the 3D chapter tower. Drawn on a <canvas>.
    Sequence: pieces float in → tagline types →
-   "Designed by" in the gap → circle locks →
+   "Assembled by" in the gap → circle locks →
    tilts into 3D → stacks into a tower → labels.
    Once settled, pieces and labels are clickable.
    ───────────────────────────────────────────── */
@@ -175,7 +175,7 @@ const Hero = (()=>{
   ];
   pieces.forEach(p=>{p.side=mix(p.fill,p.stroke,.38);p.lineC=mix(p.fill,p.stroke,.5);p.h=0;p.focus=false;
     const c=CHAPTERS[p.id];p.ch=`CH.${c.n} — ${c.name}`;p.desc=c.desc});
-  const credit=[{t:"Designed by",x:0,y:-4,s:14,ls:1.5,al:"c"},{t:"Oleg Yershov",x:0,y:12,s:14,ls:1.5,al:"c"}];
+  const credit=[{t:"Assembled by",x:0,y:-4,s:14,ls:-.7,al:"c"},{t:"Oleg Yershov",x:0,y:12,s:14,ls:-.7,al:"c"}];   // tracking -50 (-0.05 x 14)
 
   // timeline (ms)
   // falling into place in the tower, as if gravity were low: a soft spring step (gentle start, a long floaty glide,
@@ -199,7 +199,28 @@ const Hero = (()=>{
   // labelD: label line draws · labStag: delay between labels
   // chStep / descStep: ms per letter of the chapter names / descriptions
   T.cred=1950;T.credOut=T.cred+23*T.cStep+T.hold;T.lock=T.credOut+60;
-  T.credIn=1650;   // the credit starts fading in earlier than T.cred, about halfway through the tagline typing on the 4th piece (it types 1380-1940 ms), so it can be read longer; when it fades out and the circle closes is unchanged   // the pieces snap together right as the credit fades
+  T.credIn=1350;   // (was 1650, then 1400; 1100 was too soon) the credit starts fading in earlier than T.cred, about halfway through the tagline typing on the 4th piece (it types 1380-1940 ms), so it can be read longer; when it fades out and the circle closes is unchanged   // the pieces snap together right as the credit fades
+  // the credit's entrance: the same shuffle as the wordmark's hover: in each line the characters slide sideways and swap
+  // places (only that line's own characters; spaces stay put), first mixing it up (CRED_SHUF swaps), then working it back
+  // into "Assembled by" / "Oleg Yershov" from left to right, one swap every CRED_STEP ms, each slide CRED_SLIDE ms (eased).
+  // The swaps are picked at random once per page load.
+  const CRED_SHUF=5,CRED_STEP=40,CRED_SLIDE=180;   // (quick, so it has formed by ~2.1 s and can be read before it fades at T.credOut; the intro isn't made longer)
+  const credPlan=credit.map(L=>{const chs=[...L.t],slots=chs.map((c,i)=>i).filter(i=>chs[i]!==" "),n=slots.length,
+      occ=slots.map((s,k)=>k),moves=slots.map(()=>[]);let ts=0;
+    const sw=(a,b)=>{moves[occ[a]].push([ts,a,b]);moves[occ[b]].push([ts,b,a]);[occ[a],occ[b]]=[occ[b],occ[a]];ts+=CRED_STEP};
+    for(let i=0;i<CRED_SHUF;i++){const a=Math.random()*n|0;let b=Math.random()*(n-1)|0;if(b>=a)b++;sw(a,b)}
+    for(let k=0;k<n;k++)if(occ[k]!==k)sw(k,occ.indexOf(k));
+    return {slots,moves}});
+  // where character i of line li is at time u (ms after T.credIn), given the x of every character's own spot (xs)
+  const credMove=u=>(li,i,xs)=>{const P=credPlan[li],k=P.slots.indexOf(i);if(k<0)return xs[i];
+    let x=xs[i];for(const [ts,a,b] of P.moves[k])x+=(xs[P.slots[b]]-xs[P.slots[a]])*eIO(clamp((u-ts)/CRED_SLIDE));return x};
+  // ...and it reveals itself from start to finish while it shuffles: a soft front sweeps along each line, left to right,
+  // over CRED_REVEAL ms; a character shows once the front has passed where it is right now (so the moving letters show up
+  // as the sweep reaches them), fading in over CRED_EDGE character widths
+  const CRED_REVEAL=650,CRED_EDGE=2.5;
+  const credReveal=u=>(idx,x,xs,i)=>{x=Math.min(x,xs[i]);   // (a letter counts as passed once the front reaches its own spot or where it is, so one that slides right doesn't vanish again)
+    const a=xs[0],w=(xs[xs.length-1]-a)||1,cw=w/Math.max(1,xs.length-1),e=CRED_EDGE*cw;
+    const front=a-e+(w+2*e)*clamp(u/CRED_REVEAL);return clamp((front-x)/e)};   // (steady sweep)
   T.textOut=T.lock;   /* the words fade as soon as the circle starts turning */T.turn=T.lock;   // the pieces close and the tilt/rise start at the same moment
   T.expl=T.turn;   // the circle rises while it tilts: same start, length and easing, so it reads as one move
   // each chapter's label (line, name, description) starts as its piece lands in its spot (a touch before it stops)
@@ -550,15 +571,16 @@ const Hero = (()=>{
   new ResizeObserver(resize).observe(cv);
 
   const BRACKET_KERN=.15;   // em: how much closer a letter sits to the square bracket before / after it ([DIS])
-  function drawText(lines,alphaFor,color,font=FONT){
-    let idx=0;ctx.fillStyle=color;ctx.textBaseline="alphabetic";
+  function drawText(lines,alphaFor,color,font=FONT,move=null){   // move(line, i, xs): where character i goes (default: its own spot, xs[i])
+    let idx=0,li=0;ctx.fillStyle=color;ctx.textBaseline="alphabetic";
     for(const L of lines){
       ctx.font=`${L.w||400} ${L.s}px ${font}`;const adv=ctx.measureText("M").width+L.ls;
       // tighter kerning inside square brackets: after "[" and before "]" (BRACKET_KERN em closer)
       const chs=[...L.t],step=i=>adv-((chs[i]==="["||chs[i+1]==="]")?BRACKET_KERN*L.s:0);
       let total=-L.ls;for(let i=0;i<chs.length;i++)total+=i<chs.length-1?step(i):adv;
       let x=L.al==="c"?L.x-total/2:L.al==="r"?L.x-total:L.x;
-      chs.forEach((ch,i)=>{const A=alphaFor(idx++);if(A>0){ctx.globalAlpha*=A;glyph(ch,x,L.y,L,color,font);ctx.globalAlpha/=A}x+=step(i)})
+      const xs=[];chs.forEach((ch,i)=>{xs.push(x);x+=step(i)});const M=move?move.bind(null,li++):null;
+      chs.forEach((ch,i)=>{const px=M?M(i,xs):xs[i],A=alphaFor(idx++,px,xs,i);if(A>0){ctx.globalAlpha*=A;glyph(ch,px,L.y,L,color,font);ctx.globalAlpha/=A}})   // (alphaFor also gets where the character is now, and every spot)
     }
   }
   // each letter is drawn once into its own small image, and that image is then only moved
@@ -731,10 +753,15 @@ const Hero = (()=>{
 
     // credit, in the gap between the floating pieces
     const cOut=1-prog(t,T.credOut,180);
-    // the "Designed by / Oleg Yershov" credit: only on the first load (not when coming back, not on replay)
+    // the "Assembled by / Oleg Yershov" credit: only on the first load (not when coming back, not on replay)
     if(!fromCircle&&!rewind&&!openMode&&t>T.credIn&&cOut>0&&S0>=CRED_MIN){ctx.setTransform(...plane(0));ctx.globalAlpha=cOut;   // (left out when it would be too small to read)
       // (fades in as a whole, no typing, from T.credIn over the time the typing used to take, 22 x T.cStep + 70 ms)
-      {const cIn=eIO(prog(t,T.credIn,22*T.cStep+70));drawText(credit,()=>cIn,GREY)}ctx.globalAlpha=1}
+      drawText(credit,credReveal(t-T.credIn),GREY,TITLE,credMove(t-T.credIn));ctx.globalAlpha=1}
+    // smaller screens (where it would be too small in the gap): the credit sits below the circle instead, at a fixed
+    // 11 px (the size of the BRAND [DIS]ASSEMBLY wordmark), centered, CRED_BELOW px under the circle's bottom edge; same timing
+    else if(!fromCircle&&!rewind&&!openMode&&t>T.credIn&&cOut>0){const k=11/14,CRED_BELOW=36;
+      ctx.setTransform(k*dpr,0,0,k*dpr,cx*dpr,(cy+(R+24)*S+CRED_BELOW+8*k)*dpr);ctx.globalAlpha=cOut;
+      drawText(credit,credReveal(t-T.credIn),GREY,TITLE,credMove(t-T.credIn));ctx.globalAlpha=1}
 
     // hover / focus: only once the tower has settled
     hov=null;
@@ -1052,7 +1079,7 @@ const Hero = (()=>{
     if(cornerEl){cornerEl.classList.toggle("gone",t<T.logo);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
     if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
     if(zoomCta)zoomCta.classList.toggle("gone",t<T.logo);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click
-    for(const id of ["altBar","altMark","tagHead","bottomFade"]){const el=document.getElementById(id),keep=id==="altMark"||id==="bottomFade";el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut&&!keep?1-navOut:"";   // (the wordmark bottom left and the bottom feather never fade on a click)
+    for(const id of ["altBar","altMark","tagHead","bottomFade","copyLine"]){const el=document.getElementById(id),keep=id==="altMark"||id==="bottomFade"||id==="copyLine";el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut&&!keep?1-navOut:"";   // (the wordmark bottom left and the bottom feather never fade on a click)
       el.style.transition=navOut&&!keep?(id==="altBar"?"width .4s cubic-bezier(.45,0,.35,1)":"none"):""}   // (their CSS opacity transition would make the fade lag behind)   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
     if(burgerEl){burgerEl.classList.toggle("gone",t<T.logo);burgerEl.style.opacity=navOut?1-navOut:"";
       if(navOut||t<T.logo)document.dispatchEvent(new Event("burger-close"))}
@@ -1456,3 +1483,37 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
     const on=()=>corner.classList.add("hold"),off=()=>corner.classList.remove("hold");
     b.addEventListener("pointerenter",on);b.addEventListener("pointerleave",off);b.addEventListener("focus",on);b.addEventListener("blur",off)});
   corner.addEventListener("animationend",e=>{const b=e.target.closest(".side-cta");if(b&&e.animationName==="ctaGlow")b.classList.remove("glow")});}
+
+// wide screens: hovering the BRAND [DIS]ASSEMBLY wordmark (bottom left) colors its letters in the four chapter colors,
+// repeating orange, green, yellow, purple, and the pattern shifts one step every MARK_STEP ms while hovered (a slow
+// scramble); leaving it fades them back to grey. With reduced motion the letters just take the colors (no shifting).
+{const mark=document.getElementById("altMark"),home=document.getElementById("home");
+  const C=["#c8693a","#869f81","#c2a434","#8b6fa8"],MARK_STEP=240;   // orange, green, yellow (its text shade), purple
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches,L=[];
+  // each letter in its own span (spaces left alone), inside the bracket <b>s too, so their tighter kerning stays
+  const wrap=n=>{[...n.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();
+    [...c.textContent].forEach(ch=>{if(ch===" "){f.append(" ");return}const s=document.createElement("span");s.className="lc";s.textContent=ch;L.push(s);f.append(s)});
+    c.replaceWith(f)}else wrap(c)})};
+  if(mark){wrap(mark.querySelector("span")||mark);let step=0,timer=null;
+    const paint=(stagger)=>L.forEach((s,i)=>{s.style.transitionDelay=stagger?`${i*18}ms,0ms`:"0ms,0ms";s.style.color=C[(i+step)%4]});
+    mark.addEventListener("pointerenter",()=>{if(home.classList.contains("alt"))return;   // wide screens only
+      step=0;paint(true);clearInterval(timer);if(!still){timer=setInterval(()=>{step++;paint(false)},MARK_STEP);scramble()}});
+    mark.addEventListener("pointerleave",()=>{clearInterval(timer);timer=null;unscramble();L.forEach((s,i)=>{s.style.transitionDelay=`${i*12}ms,0ms`;s.style.color=""})});
+    // ...and the letters of [DIS]ASSEMBLY shift places: they slide sideways, swapping with each other (only the word's own
+    // letters, nothing new appears), first mixing the word up (SHUF_N swaps), then working it back into DISASSEMBLY, fixing
+    // it from left to right, one swap every SWAP_STEP ms (each slide takes .24 s, style.css .lc). BRAND stays put.
+    const SCR_FROM=5,SHUF_N=8,SWAP_STEP=90;
+    const S=L.map((s,i)=>i).filter(i=>i>=SCR_FROM);   // the characters that move, brackets included, in word order
+    let X=[],occ=[],swaps=null;
+    const place=()=>occ.forEach((li,slot)=>{const k=S.indexOf(li);L[li].style.transform=slot===k?"":`translateX(${(X[slot]-X[k]).toFixed(2)}px)`});
+    const swap=(a,b)=>{[occ[a],occ[b]]=[occ[b],occ[a]];place()};
+    const unscramble=()=>{clearInterval(swaps);swaps=null;S.forEach(li=>L[li].style.transform="")};
+    const scramble=()=>{unscramble();
+      X=S.map(li=>L[li].getBoundingClientRect().left);occ=S.map(li=>li);   // each slot's position (at rest), and who's in it
+      const m=S.length,plan=[];
+      for(let i=0;i<SHUF_N;i++){const a=Math.random()*m|0;let b=Math.random()*(m-1)|0;if(b>=a)b++;plan.push([a,b])}
+      let q=0;   // (the sorting swaps are worked out as it goes, from where the letters actually are)
+      swaps=setInterval(()=>{
+        if(q<plan.length){swap(...plan[q++]);return}
+        const k=occ.findIndex((li,slot)=>li!==S[slot]);if(k<0){clearInterval(swaps);swaps=null;return}
+        swap(k,occ.indexOf(S[k]))},SWAP_STEP)};}}
