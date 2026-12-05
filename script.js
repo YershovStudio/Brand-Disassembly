@@ -72,6 +72,7 @@ const GRIDINFO = { g: 24, n: 1, oy: 0, ox: 0 };   // square size, columns across
 let gridTarget = GRID;   // the square size aimed for: GRID, except in the alternate look (smaller screens), where it shrinks with the window's width (set in frame(), GRID_ALT)
 const GRID_ALT_MIN = 12;   // px: the smallest grid square in the alternate look
 const ALT_W = 800;   // px: below this window width the home page uses the alternate look (names on the pieces, no lines or boxes)
+const ANT_D = 5;   // px: the dash length of every marching dashed line ("running ants": the About page boxes and lines, the end page outline and divider; was 8), the gaps about 4.5 px
 const GRID_DPR = () => Math.min(2, window.devicePixelRatio || 1);          // same resolution cap as the canvas
 const gridLine = i => Math.round(((GRIDINFO.ox || 0) + i * GRIDINFO.g) * GRID_DPR()) / GRID_DPR(); // x (css px) of vertical grid line i
 const gridRow  = j => Math.round((GRIDINFO.oy + j * GRIDINFO.g) * GRID_DPR()) / GRID_DPR(); // y of horizontal line j
@@ -1905,7 +1906,7 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
     btn.setAttribute("aria-expanded", v); btn.setAttribute("aria-label", v ? "Close menu" : "Open menu");
     logo.classList.toggle("open", v); logo.setAttribute("aria-expanded", v);
     // the outline around the circle + caret widens to take in the buttons (closed width is in style.css)
-    const bar = document.getElementById("altBar"); bar.classList.toggle("open", v); if (!v){ navExtra = 0; menu.style.gap = ""; const cl = bar.querySelector(".bar-clip"); if (cl) cl.style.gap = ""; bar.style.width = ""; } fit(); openSeq(v); };   // (open: fit() sets the width, navGrid)   // (open: the outline turns the wordmark's darker grey, style.css)
+    const bar = document.getElementById("altBar"); bar.classList.toggle("open", v); clearTimeout(gapT); if (!v){ bar.style.width = ""; gapT = setTimeout(()=>{ if (menu.classList.contains("open")) return; navExtra = 0; menu.style.gap = ""; const cl = bar.querySelector(".bar-clip"); if (cl) cl.style.gap = ""; }, 750); } /* (closing: the buttons keep their spacing until they've faded and the outline has narrowed, 0.7 s; dropping it at once made them jump left) */ fit(); openSeq(v); };   // (open: fit() sets the width, navGrid)   // (open: the outline turns the wordmark's darker grey, style.css)
   // on small screens the whole bar (open or closed) is scaled down from its top-left corner so that, open, it keeps the
   // same distance from the right edge as from the left and top
   // opening the menu: the buttons' outlines un-outline and outline again one after the other (strokeLap, MENU_LAP_STAG ms apart; each later one is that much quicker, so they all finish together), then both glow once at the same time in their own colors (.mglow, style.css);
@@ -1917,12 +1918,13 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
     if (!v || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     bs.forEach((b, i)=>seqT.push(setTimeout(()=>strokeLap(b, LAP.dur - i*MENU_LAP_STAG), MENU_LAP_AT + i*MENU_LAP_STAG)));
     seqT.push(setTimeout(()=>bs.forEach(b=>{ b.classList.remove("mglow"); void b.offsetWidth; b.classList.add("mglow"); b.addEventListener("animationend", ()=>b.classList.remove("mglow"), {once:true}); }), MENU_LAP_AT + LAP.dur + MENU_GLOW_GAP)); };
+  let gapT = 0;
   let navExtra = 0;   // px added to the open bar so its right side lands on a grid line (spread evenly over the gaps, navGrid)
   const openW = ()=>Math.round(menu.offsetLeft + menu.offsetWidth - navExtra + 9.35);   // (+ the right padding, which includes the outline; whole px, so the outline's right side sits on the pixels the same way as its left)
   // open: the outline's right side extends to the next grid line; the extra room is shared evenly by the gaps (caret to the
   // first button, and between the buttons), so the buttons stay evenly spaced; k = the bar's scale (fit)
   const navGrid = k=>{ const bar = document.getElementById("altBar"), clip = bar.querySelector(".bar-clip");
-    if (!menu.classList.contains("open")){ navExtra = 0; menu.style.gap = ""; if (clip) clip.style.gap = ""; return; }
+    if (!menu.classList.contains("open")) return;   // (closed: the spacing is reset by set() once the close has finished)
     const W0 = openW(), home = document.getElementById("home"), L = bar.getBoundingClientRect().left - home.getBoundingClientRect().left,
       g = GRIDINFO.g, ox = GRIDINFO.ox || 0, r0 = L + (W0 - .675) * k, target = ox + Math.ceil((r0 - ox - .01) / g) * g,
       extra = Math.max(0, (target - L) / k + .675 - W0), n = Math.max(1, menu.querySelectorAll(".side-cta").length), d = 14 + extra / n;
@@ -2150,6 +2152,8 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
 // Strokes are centered on the grid lines' pixels.
 const AB_NOTCH = {span:1/3, r:12}, AB_PAD = {wide:2, narrow:1};
 const AB_TITLE_SQ = [2, 3];   // the About title spans this many grid squares (least, most), capitals' top to last baseline   // AB_PAD: the box's padding in squares (narrow: under 700 px)
+const AB_TITLE_H = true;   // the title ABOUT THE BOOK styled like the section headings (THE FOUR CHAPTERS, THE AUTHOR): 12 px (11 px under 700 px), one grey; not sized to the grid (false: the big two-grey title sized by the grid)
+const AB_DESC_CUT = 7;   // px: the chapter descriptions (THE FOUR CHAPTERS, wider screens only) have line spacing this much tighter than a grid square (17 px on a 24 px grid; they matched the lead, AB_BODY_CUT = 4, 20 px)
 const AB_BODY_CUT = 4;   // px: the lead paragraph's and the author lines' line spacing is this much less than a grid square (it was one square)
 const AB_FRAME = "none";   // "none": no line (the box has a soft clean background instead, style.css); "line": just a vertical line on the grid line left of the content, from the top of the content to its bottom; "tabs": the outlined box with a jigsaw tab on each side (tried first)
 const AB_UP = 4, AB_TITLE_UP = 3;   // squares: everything on the About page moved up AB_UP grid lines, except the title, only AB_TITLE_UP
@@ -2203,7 +2207,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
   // no fill. With the grid: the content one square inside the outline on all four sides (see boxes()), the outlines on grid
   // lines, AB_BOX.gap squares apart. Without the grid (under 700 px): AB_BOX.padNo px around the
   // text, the sides on the column's edges (its padding is widened by that much in style.css), AB_BOX.gapNo px apart.
-  const AB_BOX={lineMin:8,rowMin:12,gap:1,padNo:14,gapNo:14,navNo:16,r:12,D:8,march:1350};
+  const AB_BOX={lineMin:8,rowMin:12,gap:1,padNo:14,gapNo:24,navNo:16,r:12,D:ANT_D,march:1350};
   // the outline's thickness scales with the window's overall size (its diagonal): 1.5 px at a 1440 x 900 window (AB_SW) and bigger, down to AB_SW.min of that
   const AB_SW={w:1440,h:900,min:.6},abSW=()=>1.5*Math.min(1,Math.max(AB_SW.min,Math.hypot(innerWidth,innerHeight)/Math.hypot(AB_SW.w,AB_SW.h)));window.abSW=abSW;
   let bxEl=null;
@@ -2295,7 +2299,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     // each line's stroke center onto the center of the next grid line's pixel row (y + .5)
     // the title "About / the book": sized so it takes up exactly 2 or 3 grid squares from the top of its capitals to its last
     // baseline (whichever is nearer its CSS size, never more than 3; AB_TITLE_SQ), measured from Proto Mono's capitals
-    {const tt=box.querySelector(".ab-title");tt.style.fontSize="";{const two=!!tt.querySelector("br"),cs=getComputedStyle(tt),f0=parseFloat(cs.fontSize),lr=(parseFloat(cs.lineHeight)||f0*1.1)/f0,
+    {const tt=box.querySelector(".ab-title");tt.style.fontSize="";if(!AB_TITLE_H){const two=!!tt.querySelector("br"),cs=getComputedStyle(tt),f0=parseFloat(cs.fontSize),lr=(parseFloat(cs.lineHeight)||f0*1.1)/f0,
       mc=document.createElement("canvas").getContext("2d");mc.font=`400 100px "Proto Mono"`;const cr=(mc.measureText("A").actualBoundingBoxAscent||70)/100,
       n=Math.min(AB_TITLE_SQ[1],Math.max(AB_TITLE_SQ[0],Math.round(f0*(cr+lr)/g)));tt.style.fontSize=(two?n*g/(cr+lr):g/cr).toFixed(3)+"px"}}   // (on one line: its capitals exactly one grid square tall)
     const t=box.querySelector(".ab-title"),tk=AB_UP-AB_TITLE_UP;t.style.marginBottom="";box.style.paddingTop=pt+(next(B(t)-.75-.5)-(B(t)-.75-.5))+tk*g+"px";   // (its line, 1.5 px, centered on a grid line)
@@ -2303,7 +2307,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     // the lead paragraph: lines one grid square apart, moved down so each line's letters sit on a grid line (baseline on the
     // line's top edge); the baseline is measured directly with an invisible marker at the start of its first line
     const ld=box.querySelector(".ab-lead");
-    box.querySelectorAll(".ab-parts .d").forEach(d=>d.style.lineHeight=(g-AB_BODY_CUT)+"px");   // (the chapter descriptions: the same line spacing as the lead paragraph)
+    box.querySelectorAll(".ab-parts .d").forEach(d=>d.style.lineHeight=(g-AB_DESC_CUT)+"px");   // (the chapter descriptions: the same line spacing as the lead paragraph)
     if(ld){ld.style.paddingTop="";ld.style.lineHeight=(g-AB_BODY_CUT)+"px";
       let mk=ld.querySelector(".ab-bl");if(!mk){mk=document.createElement("span");mk.className="ab-bl";mk.setAttribute("aria-hidden","true");ld.prepend(mk)}
       const bl=Y(mk);ld.style.paddingTop=(next(bl)-bl)+"px"}   // (padding, not margin: a top margin would merge with the title's bottom margin and do nothing)
@@ -2353,7 +2357,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
 (()=>{const AB_RULE_MARCH=1350;
   const draw=el=>{let s=el.querySelector(":scope>.ab-rule");if(!s){s=document.createElement("span");s.className="ab-rule";s.setAttribute("aria-hidden","true");el.appendChild(s)}
     const w=el.clientWidth;if(!w)return;const sw=window.abSW?window.abSW():1.5,wk=w.toFixed(1)+"/"+sw.toFixed(2);if(s._w===wk)return;s._w=wk;s.style.height=sw+"px";
-    const D=8,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
+    const D=ANT_D,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
     s.innerHTML=`<svg width="${w}" height="${sw}"><line x1="${sw/2}" y1="${sw/2}" x2="${w-sw/2}" y2="${sw/2}" stroke-width="${sw.toFixed(2)}" stroke-dasharray="${(D-sw).toFixed(2)} ${gv+sw}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${AB_RULE_MARCH}ms"/></svg>`};
   const els=document.querySelectorAll("#about .ab-title, #about .ab-h");if(!els.length)return;
   const ro=new ResizeObserver(es=>es.forEach(e=>draw(e.target)));els.forEach(el=>{draw(el);ro.observe(el)});addEventListener("resize",()=>els.forEach(draw))})();
@@ -2391,7 +2395,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
       // always moving like a conveyor belt: the dashes slide slowly to the right, one dash + gap every RULE_MARCH ms
       // (--rp, @keyframes ruleMarch in style.css; still with reduced motion); an inline SVG drawn to the line's exact
       // width, only again when the width changes
-      const esw=window.abSW?window.abSW():1.5,wk=w.toFixed(1)+"/"+esw.toFixed(2);if(ru._w!==wk){ru._w=wk;const D=8,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
+      const esw=window.abSW?window.abSW():1.5,wk=w.toFixed(1)+"/"+esw.toFixed(2);if(ru._w!==wk){ru._w=wk;const D=ANT_D,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
         ru.innerHTML=`<svg width="${w}" height="${esw}" style="top:${(.75-esw/2).toFixed(3)}px"><line x1="${esw/2}" y1="${esw/2}" x2="${w-esw/2}" y2="${esw/2}" stroke-width="${esw.toFixed(2)}" stroke-dasharray="${(D-esw).toFixed(2)} ${gv+esw}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}
       // the outline around the title and the buttons: its sides on grid lines, each axis on its own as evenly around the
       // content as the grid allows (left room = right room as near as possible, top = bottom likewise; the two axes don't
@@ -2409,7 +2413,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
         // the title, the divider and the buttons then move together as one piece so there's the same room above and below them
         // inside the outline (--boxShift, a CSS translate; they leave the grid lines for this, the outline stays on them)
         const bs=Math.round(((y1-bBot)-(capTop-y0))/2*GRID_DPR())/GRID_DPR();if(Math.abs(bs-s0)>.01)home.style.setProperty("--boxShift",bs+"px");
-        const bk=bw.toFixed(1)+"x"+bh.toFixed(1)+"/"+sw.toFixed(2);if(bx._k!==bk){bx._k=bk;const r=12,len=2*(bw-2*r)+2*(bh-2*r)+2*Math.PI*r,D=8,n=Math.max(4,Math.round(len/(D+4.5))),gv=len/n-D;
+        const bk=bw.toFixed(1)+"x"+bh.toFixed(1)+"/"+sw.toFixed(2);if(bx._k!==bk){bx._k=bk;const r=12,len=2*(bw-2*r)+2*(bh-2*r)+2*Math.PI*r,D=ANT_D,n=Math.max(4,Math.round(len/(D+4.5))),gv=len/n-D;
           bx.innerHTML=`<svg width="${bw+sw}" height="${bh+sw}"><rect x="${sw/2}" y="${sw/2}" width="${bw}" height="${bh}" rx="${r}" stroke-width="${sw.toFixed(2)}" stroke-dasharray="${(D-sw).toFixed(2)} ${gv+sw}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}}}};
   const BOX_PAD=16;   // px: the outline's least room around the title and buttons (then out to grid lines, each axis as evenly as it can)
   const RULE_MARCH=1350;   // ms: the divider's dashes move one dash + gap to the left in this time (half a cycle of the falling circles)

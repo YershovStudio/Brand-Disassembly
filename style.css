@@ -720,3 +720,8 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* About: "About the book" on one line (never wrapping); "the book" (and the space before it) in the darker grey */
 #home .ab-title{white-space:nowrap}
 #home .burger-menu{will-change:transform,opacity}   /* (its own compositor layer, so the slide in / out moves in sub-pixel steps: without it the buttons stepped a whole pixel at a time during the slow end of the ease and stuttered before stopping) */
+@media (max-width:699.98px){#home .about .ab-lead,#home .about .ab-author p{font-size:11px;line-height:1.35}#home .ab-title{font-size:22px}}   /* no grid (under 700 px): the lead paragraph and the author line at 11 px like THE FOUR CHAPTERS / THE AUTHOR (were 13 px), line spacing 1.35 (was 1.5; 1.2 was tried); the title 22 px (was 26) */
+#home .ab-title{font-size:12px;color:var(--brand-grey)}   /* ABOUT THE BOOK: the same style as the section headings (.ab-h: Proto Mono 12 px, --brand-grey); was big (one grid square tall capitals) in two greys */
+@media (max-width:699.98px){#home .ab-title{font-size:11px}}   /* (11 px like the headings there) */
+@media (min-width:700px){#home .about .ab-author p{font-size:13px}}   /* the author line the same size as the chapter descriptions (13 px; was 14 px like the lead); under 700 px it stays 11 px */
+@media (min-width:700px){#home .about .ab-lead{font-size:13px}}   /* the lead paragraph (ABOUT THE BOOK) 13 px too, like the chapter descriptions and the author line (was 14 px); under 700 px it stays 11 px */
