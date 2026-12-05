@@ -52,8 +52,8 @@ html.home-on body{position:fixed;inset:0;min-height:0}
    distance + its ~32 px height), then feathering out to transparent over 18 px; over the canvas and caption text, under
    the buttons; clicks pass through */
 .bottom-fade{display:none}
-#home .bottom-fade{display:block;position:absolute;left:0;right:0;bottom:0;z-index:1;pointer-events:none;--solid:calc(clamp(14px,3vw,28px) + 34px);
-  height:calc(var(--solid) + 18px);background:linear-gradient(to top,var(--bg) 0,var(--bg) var(--solid),rgb(253 252 247 / 0) 100%);transition:opacity .6s ease}
+#home .bottom-fade{display:block;position:absolute;left:0;right:0;bottom:0;z-index:1;pointer-events:none;--solid:calc(clamp(14px,3vw,28px) + 27.8px);
+  height:calc(var(--solid) + 14.7px);background:linear-gradient(to top,var(--bg) 0,var(--bg) var(--solid),rgb(253 252 247 / 0) 100%);transition:opacity .6s ease}
 #home .bottom-fade.gone{opacity:0}
 #home:not(.alt) .bottom-fade{display:none}   /* only in the alternate look (smaller screens, names on the pieces) */
 .cap{position:absolute;left:0;top:0;transform-origin:0 0;white-space:pre;font-family:"Proto Mono",var(--mono);font-weight:400;font-size:14px;line-height:17px;letter-spacing:-.05em;will-change:transform,opacity}
@@ -125,7 +125,8 @@ html.home-on body{position:fixed;inset:0;min-height:0}
    stretched over the padding; the outline is outside it, on top, so the clip can never shave its right side */
 .bar-clip{display:flex;align-items:center;gap:14px;margin:-7.35px -9.35px;padding:7.35px 9.35px;overflow:hidden;border-radius:6px}
 .bar-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.bar-line rect{x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px;fill:none;stroke:var(--nav-grey);stroke-width:1.35}
+.bar-line rect{x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px;fill:none;stroke:var(--nav-grey);stroke-width:1.35;transition:stroke .4s ease}
+.alt-bar.open .bar-line rect{stroke:var(--line)}   /* open: the outline turns the same darker grey as the BRAND [DIS]ASSEMBLY wordmark */
 #home .alt-bar .burger-menu{flex:none}
 #home .alt-bar{transform-origin:0 0}   /* scaled down on small screens (script.js, fit()) */
 #home .alt-mark{display:block;position:absolute;z-index:2;left:50%;translate:-50% 0;bottom:clamp(14px,3vw,28px);white-space:nowrap;text-decoration:none;
@@ -141,6 +142,10 @@ html.home-on body{position:fixed;inset:0;min-height:0}
   font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;font-size:9px;line-height:9px;color:#cdcac4;white-space:nowrap;pointer-events:none;transition:opacity .6s ease}
 #home .copy.gone{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #home .copy .cs{margin-right:.15em}   /* a little more room between the © and the year */
+/* smaller screens (the alternate look): the wordmark and copyright are smaller (9 px and 7.5 px, were 11 and 9), still
+   centered together as a pair on GET THE BOOK's middle */
+#home.alt .alt-mark{font-size:9px;bottom:calc(clamp(14px,3vw,28px) + 11.8px)}
+#home.alt .copy{font-size:7.5px;line-height:7.5px;bottom:calc(clamp(14px,3vw,28px) + 3.6px)}
 /* the tagline header: under the top-left circle (its height: 26 + 2 x 7.35 px, + 32 px), left edges lined up, two lines;
    Proto Mono Regular, tracking -50, bigger on bigger screens */
 .tag-head{display:none}
@@ -407,3 +412,11 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #zoomCta.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #zoomCta:hover,#zoomCta:focus-visible{background:var(--cta-fill);box-shadow:0 0 8px 1px var(--cta-glow)}
 #zoomCta .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}
+/* smaller screens (the alternate look): scaled down by the same amount as the wordmark (9/11): text, padding and corners */
+#home.alt #zoomCta{font-size:9.8px;padding:6.55px 9px;border-radius:4.9px}
+#home.alt #zoomCta .btn-line rect{stroke-width:1.1;x:.55px;y:.55px;width:calc(100% - 1.1px);height:calc(100% - 1.1px);rx:4.35px}   /* outline 9/11 too (1.35 → 1.1 px), like the nav's */
+#home.alt .tag-head{top:calc(round(clamp(14px,3vw,28px),1px) + 33.3px + 32px)}   /* the top-left nav is 9/11 size here (script.js, fit()): the tagline keeps its 32 px gap under it */
+/* opening the top-left menu: after the buttons' outline laps, ABOUT and PORTFOLIO glow once together, in their own
+   colors, like their hover glow (narrow, outside only); in and out over 1.6 s */
+.burger-menu .side-cta.mglow{animation:menuGlow 1.6s cubic-bezier(.45,0,.35,1) both}
+@keyframes menuGlow{0%,100%{box-shadow:0 0 0 0 transparent}45%,55%{box-shadow:0 0 8px 1px var(--cta-glow)}}

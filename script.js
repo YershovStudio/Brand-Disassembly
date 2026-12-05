@@ -49,7 +49,7 @@ const CHAPTERS = {
   application: {
     n:"04", name:"APPLICATION", color:"var(--purple)",
     desc:"Put the system to work everywhere people meet the brand.",
-    short:"Put the brand to work everywhere.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
+    short:"Apply the system in the real world.",   // (the shorter version shown on a clicked piece in the alternate look, small screens)
     title:"PUT IT TO\nWORK", line:"CH.04: USE",
     blocks:[
       {h:"THE TOUCHPOINTS", p:[], ph:true},
@@ -238,7 +238,7 @@ const Hero = (()=>{
   // description (desc in CHAPTERS) fades in, holds, fades out; then the camera flies through (ms; the name starts
   // 55% into the zoom). T.leaveHold (from the end of the zoom to the fly-through) is worked out from these
   T.capAfter=-350;   // when the fly-through starts, from the end of the description's fade-out (negative: it starts while the description is still fading out, as it begins to fade)
-  T.capIn=350;T.capOut=350;T.nameHold=700;T.descHold=1200;T.capGap=80;
+  T.capIn=350;T.capOut=350;T.nameHold=300;T.descHold=1200;T.capGap=80;   // nameHold: was 700; the 400 ms saved went to the description (ZOOM_STAY)
   T.nameAt=Math.round(T.leaveZoom*.55);   // after the zoom starts
   T.descAt=T.nameAt+T.capIn+T.nameHold+T.capOut+T.capGap;
   T.descStep=12;T.descFade=80;   // the description types in like the tagline: each letter fades in over 80 ms, 12 ms after the one before
@@ -312,7 +312,7 @@ const Hero = (()=>{
   // then the text and button fade (BACK_TXT ms) and the camera zooms back out to the tower while everything else fades
   // back in (BACK_D ms)
   const CLICK_AFTER=.75;   // a click's zoom starts once the hover's turn + shrink is this far along (the rest finishes during the zoom)
-  const FLY_THROUGH=false,ZOOM_STAY=1000,BACK_TXT=300,BACK_D=1100;
+  const FLY_THROUGH=false,ZOOM_STAY=400,BACK_TXT=300,BACK_D=1100;
   const backP=now=>leaving&&leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5,BACK_D)):0;   // 0..1: zooming back out
   const backTxt=now=>leaving&&leaving.back?1-eIO(prog(now,leaving.back.at,BACK_TXT)):1;   // the text and button fading
   const NAV_OUT=400;   // a click: how long the top-left nav + tagline take to fade out (from the click)
@@ -463,7 +463,7 @@ const Hero = (()=>{
     return {o,rot,sc:lerp(.9,1,e),al:eOut(prog(t,t0,600))}}
   // while a piece floats down into the tower it sways: a sideways drift (px) and a slight tilt (deg), each piece with
   // its own rhythm and direction, swelling in the middle of its fall and gone by the time it settles (DROP_SWAY)
-  function dropSway(p,t){const a=T.expl+T.split,b=T.expl+T.split+T.stage(p.order)+T.dropD,f=clamp((t-a)/(b-a+SWAY_TAIL));
+  function dropSway(p,t){const a=T.expl+T.split,b=T.expl+T.split+T.stage(p.order)+T.dropD,f=clamp((t-a)/(b-a+(rewind&&!rewind.v0?0:SWAY_TAIL)));   // (rewinding from rest: no tail past the landing, so a piece doesn't sway before it lifts; the sway swells as it rises)
     if(f<=0||f>=1)return {x:0,y:0,r:0};
     // (how strong it is follows the piece's place in its fall; its side-to-side rhythm runs on real time (swayClk), so it
     // keeps going forward instead of playing backwards during a rewind)
@@ -502,6 +502,14 @@ const Hero = (()=>{
   let downReq=null;   // touch: a finger just went down, the drag starts next frame if it's on a piece
   let W=0,Hh=0,dpr=1,mouse=null,lastNow=performance.now(),start=0,raf=0,running=false;
   let leaving=null;   // {id, at, back: {at} while zooming back out, stay: last time the button was hovered}
+  // the game: only one chapter can be opened at a time, in order (ORDER): the top piece first, and each one that has been
+  // opened (and has zoomed back into place) unlocks the next. After the last one the replay runs on its own and it starts
+  // over from the first. Locked chapters (piece, dotted line, caption box, name) are dimmed to LOCK_A and don't react to
+  // hover, clicks or drags; the one to open pulses with a soft glow (GLOW_*).
+  // Progress isn't kept: a reload starts from the first chapter again. GAME = false turns it all off.
+  const GAME=true,LOCK_A=.35,GLOW_PER=2200,GLOW_BLUR=8,GLOW_SPREAD=1.5,GLOW_A=1,GLOW_PASSES=2,GLOW_UP=.3,GLOW_TOP=.5,GAME_REPLAY=0;   // GLOW_*: the glow on the chapter to open (ms per pulse, blur at the peak in px, solid spread in px, strength at the peak)
+  let gameAt=0;   // which chapter (index in ORDER) can be opened now
+  const locked=p=>GAME&&ORDER.indexOf(p.id)!==gameAt;   // (after the 4th, gameAt = 4 until the replay starts: all locked, none dimmed)
   const zoomCta=document.getElementById("zoomCta");   // GET THE BOOK, bottom right: always there once the nav is (stays while a piece is zoomed in)
   document.addEventListener("keydown",e=>{if(e.key==="Escape")zoomBack()});
   const GRID_IN=1400;   // ms: how long the grid takes to spread out from the center
@@ -708,7 +716,12 @@ const Hero = (()=>{
     // zoomAt: the moment the name / description timings count from (the zoom's "start" T.leaveZoom before it ends)
     const zoomAt=leaving?(FLY_THROUGH?leaving.at+LEAVE_FADE:leaving.at+BACK_D-T.leaveZoom):0,zoomP=leaving?(FLY_THROUGH?eSoft(prog(now,zoomAt,T.leaveZoom)):openP)*(1-bP):0;
     // every label and box fades, except the clicked piece's own (wide screens): that one stays, zooming with the camera
-    const labFade=p=>leaving&&leaving.id===p.id&&!narrow?1-eIO(clamp((flyP-.7)/.28)):FLY_THROUGH?1-outP:1;   // (it goes under the color at the very end)
+    // the game: locked chapters ease down to LOCK_A while they float down (over the second half of their fall, up to their own landing; a replay winds it back as they rise), and the
+    // chapter to open eases its glow in (not while it's open) (while the opened one zooms back out, it dims to its locked look and the next chapter brightens, on the same curve)
+    pieces.forEach(p=>{const ix=ORDER.indexOf(p.id),dt=!GAME?0:rewind?(p.dk0||0)*(1-eIO(clamp((now-rewind.at)/RW_BRIGHT))):leaving&&leaving.back&&ix===gameAt&&gameAt<ORDER.length-1?bP:locked(p)?(leaving&&leaving.back&&ix===gameAt+1?1-bP:clamp(2*(t-T.expl-T.split)/(T.stage(p.order)+T.dropD)-1)):0,gt=GAME&&t>T.settled&&!rewind&&!leaving&&!locked(p)?1:0;
+      p.dk=rewind?dt:(p.dk||0)+(dt-(p.dk||0))*.08;p.gk=(p.gk||0)+(gt-(p.gk||0))*.06});
+    const dimF=p=>1-(1-LOCK_A)*eIO(clamp(p.dk||0));
+    const labFade=p=>(leaving&&leaving.id===p.id&&!narrow?1-eIO(clamp((flyP-.7)/.28)):FLY_THROUGH?1-outP:1)*dimF(p)*(rewind&&!rewind.v0?1-eIO(clamp((now-rewind.at)/RW_OUT)):1);   // (replay from the settled tower: the labels fade out right away, RW_OUT ms, instead of un-typing one by one on the way up)   // (game: dimmed while locked)   // (it goes under the color at the very end)
     const flyP=leaving&&FLY_THROUGH?prog(now,leaving.at+leaveAt(),T.leaveFly):0;   // flying through the piece: 0..1
     // camera zoom: the whole scene (pieces and grid) scales up around the clicked piece, which glides to the middle;
     // zoom = Zend^progress, so it feels like a steady push in. screen point P -> Cam + Z·(P − F)
@@ -733,7 +746,7 @@ const Hero = (()=>{
     // background grid (zooms with the camera): 1 px lines, snapped to whole canvas pixels
     if(Math.abs(GRIDINFO.n*GRIDINFO.g-W)>.5)fitSidebar();   // grid was sized for a different width: re-fit before drawing
     // it isn't there during the title: it appears when the stack starts breaking down, spreading out from the center (GRID_IN ms)
-    const gRev=reduce?1:eSoft(prog(t,T.expl+T.split,GRID_IN));
+    const gRev=reduce?1:eSoft(prog(t,T.expl+T.split+(rewind&&!rewind.v0?T.explD-T.split-GRID_IN:0),GRID_IN));   // (replay from the settled tower: the grid draws back in as soon as the pieces start rising, not near the end)
     if(gRev>0&&GRIDINFO.g>=4&&(!cam||GRIDINFO.g*cam.Z>=4)){   // (guard: a bad square size would never finish drawing)
       ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=GRID_COLOR;ctx.globalAlpha=1;const lw=Math.max(1,Math.round(dpr)),g=GRIDINFO.g;
       // (the last line falls exactly on the right edge of the screen: pull it 1 px in so it's visible and closes the last square)
@@ -768,8 +781,8 @@ const Hero = (()=>{
     const live=t>T.settled&&!leaving;
     if(live&&mouse){
       // a piece that is (partly) turned flat is tested against its current, larger outline first
-      for(const p of [...pieces].sort((A,B)=>B.h-A.h))if(p.hitPoly&&inPoly(mouse,p.hitPoly)){hov=p;break}
-      if(!hov)for(const p of pieces){const poly=p.poly.map(q=>[cx+S*q[0],cy+S*(q[1]-sT*p.zf)]),sh=S*H*sT;
+      for(const p of [...pieces].sort((A,B)=>B.h-A.h))if(!locked(p)&&p.hitPoly&&inPoly(mouse,p.hitPoly)){hov=p;break}   // (game: locked pieces don't react)
+      if(!hov)for(const p of pieces){if(locked(p))continue;const poly=p.poly.map(q=>[cx+S*q[0],cy+S*(q[1]-sT*p.zf)]),sh=S*H*sT;
         if(inPoly(mouse,poly)||inPoly(mouse,poly.map(q=>[q[0],q[1]+sh]))){hov=p;break}}
     }
     // dragging: the dragged piece stays the hovered one wherever the cursor goes; while a box is dragged no piece reacts
@@ -851,7 +864,7 @@ const Hero = (()=>{
     st.forEach(q=>{const c=q.s;q.key=c.z+.05*cT*(sP*c.dx+cP*c.dy)*200+1e4*clamp(q.p.h)-(dropP(q.p)>0?1e5:0)});   // a hovered piece is drawn on top; falling pieces pass behind the rest
     st.sort((A,B)=>A.key-B.key);
     for(const {p,s} of st){
-      let alpha=s.al*fadeOther(p);if(alpha<=0)continue;
+      let alpha=s.al*fadeOther(p)*dimF(p);if(alpha<=0)continue;   // (dimF: game, dimmed while locked)
       const fadeA=alpha<.999?alpha:1;if(fadeA<1){layerOn();alpha=1}   // fading: draw solid on its own layer (see layerOn)
       // (the other pieces don't fall away any more: they just fade out where they are, with everything else)
       const hv=leaving&&leaving.id===p.id?Math.max(eIO(clamp(p.h)),zoomP):eIO(clamp(p.h)),HOVER_FILL=0,fillC=hv>0&&HOVER_FILL?mix(p.fill,p.stroke,HOVER_FILL*hv):p.fill,sideC=hv>0&&HOVER_FILL?mix(p.side,p.stroke,HOVER_FILL*hv):p.side;   // (HOVER_FILL: how much deeper a hovered / clicked piece fills; was .3, now 0: it keeps its own colors)
@@ -874,12 +887,25 @@ const Hero = (()=>{
       p.ext=p.hitPoly?[Math.min(...p.hitPoly.map(q=>q[0])),Math.max(...p.hitPoly.map(q=>q[0]))]:null;
       ctx.globalAlpha=alpha;
       const strokeC=lz?mix(MINI_C[p.id],p.stroke,lz.k):p.stroke;   // (the logo has no outlines: they come in as it grows)
+      // outline thickness: as in the intro, but once a piece is shown bigger on screen than the intro circle (zoomed in on a
+      // click) it thickens with it, so the zoomed piece looks the same weight as the flat pieces in the opening
+      const lwP=lw*Math.max(1,Math.hypot(ma,mb)/S0);   // (hypot(ma, mb): the piece's actual on-screen scale; S0: the intro circle's)
       const N=Math.min(48,Math.ceil(S*gh*H*sTh*dpr));
+      // the game: the chapter to open pulses with a soft glow around it, in its light glow color (the chapter color 60%
+      // toward white, like the caption boxes' glow), swelling in and out every GLOW_PER ms. The glow comes from the piece's
+      // bottom outline (that has the right perspective for what's around the piece) and its top one, filled with a blurred
+      // shadow; the piece drawn over them covers the inside. (Ripples were tried before.) With reduced motion: a steady glow.
+      if(GAME&&(p.gk||0)>.01&&fadeA>=1){const pl=reduce?.6:.5-.5*Math.cos(2*Math.PI*now/GLOW_PER),a=Math.round(255*GLOW_A*p.gk*pl);
+        if(a>0){ctx.save();const gc=mix(p.stroke,"#ffffff",LIT),ga=k=>gc+Math.round(a*k).toString(16).padStart(2,"0");
+          const gz=Math.max(1,Math.hypot(ma,mb)/S0),FAR=2e4;ctx.shadowBlur=GLOW_BLUR*(.6+.4*pl)*dpr*gz;ctx.shadowOffsetX=FAR;
+          ctx.fillStyle=ctx.strokeStyle="#000";ctx.lineJoin="round";ctx.lineWidth=2*GLOW_SPREAD*dpr*gz;   // the shape itself is drawn far off screen, so only its shadow shows; the thick stroke gives the glow a solid spread before the blur
+          for(let i=0;i<GLOW_PASSES;i++)[s.z-H,s.z].forEach(z=>{ctx.shadowColor=ga(z===s.z?GLOW_UP:1);ctx.setTransform(1,0,0,1,-FAR,0);ctx.transform(...planeP(z));local();ctx.rotate(p.k*Math.PI/2);trace();ctx.setTransform(1,0,0,1,-FAR,0);ctx.fill();ctx.stroke()});ctx.restore()}}   // (drawn GLOW_PASSES times over, so the glow builds up stronger)
       if(N>=1){
-        shape(s.z-H);ctx.fillStyle=sideC;ctx.fill();screen();ctx.strokeStyle=strokeC;ctx.lineWidth=lw;ctx.stroke();
+        shape(s.z-H);ctx.fillStyle=sideC;ctx.fill();screen();ctx.strokeStyle=strokeC;ctx.lineWidth=lwP;ctx.stroke();
         ctx.fillStyle=sideC;for(let k=N-1;k>=1;k--){shape(s.z-H*k/N);ctx.fill()}
       }
-      shape(s.z);ctx.fillStyle=lz?mix(MINI_C[p.id],fillC,lz.k):fillC;ctx.fill();screen();ctx.strokeStyle=strokeC;ctx.lineWidth=lw;ctx.stroke();
+      shape(s.z);ctx.fillStyle=lz?mix(MINI_C[p.id],fillC,lz.k):GAME&&(p.gk||0)>.01?mix(fillC,mix(p.stroke,"#ffffff",LIT),GLOW_TOP*p.gk*(reduce?.6:.5-.5*Math.cos(2*Math.PI*now/GLOW_PER))):fillC;   // (the chapter to open: its top face tints toward the glow color with the pulse, GLOW_TOP of the way at the peak)
+      ctx.fill();screen();ctx.strokeStyle=strokeC;ctx.lineWidth=lwP;ctx.stroke();
       if(txtA>0&&!(p.k===3&&S0<TAG_MIN)){ctx.setTransform(...planeP(s.z));local();ctx.globalAlpha=alpha*txtA;   // (the tagline is left out when it would be too small to read)
         drawText(p.lines,p.k===3?j=>prog(t,s.t0+330+j*12,80):()=>1,p.ink,TITLE)}
       ctx.globalAlpha=1;
@@ -979,8 +1005,17 @@ const Hero = (()=>{
         // drawn as vector letters from the font's outlines (vecGlyph) when it has them all: the images below were shrunk a
         // lot while zooming back out, which made the letters jitter
         const vecOK=ln=>PP&&[...ln.txt].every(c=>PP.g[c]);
-        const vecLine=(ln,cy,alphaAt)=>{const sz=ln.size*k,ls=-.05*sz;let x=cx0-ln.tw*k/2;const by=cy+ln.capH*k/2;
-          screen();[...ln.txt].forEach((c,i)=>{const a=alphaAt(i);if(a>0){ctx.globalAlpha=a;vecGlyph(c,x,by,sz,p.ink)}x+=PP.g[c][0]*sz/PP.upm+ls});ctx.setTransform(1,0,0,1,0,0)};
+        const WORD_TIGHT=.25,PERIOD_KERN=.15;   // PERIOD_KERN: a period sits 0.15 em closer to the letter before it (like the header)
+          // spaces between words 0.25 em narrower (like the "Four parts. / One brand." header)
+        const vecLine=(ln,cy,alphaAt)=>{const sz=ln.size*k,ls=-.05*sz,chs=[...ln.txt],by=cy+ln.capH*k/2;
+          const adv=chs.map((c,i)=>PP.g[c][0]*sz/PP.upm+ls-(c===" "?WORD_TIGHT*sz:0)-(chs[i+1]==="."?PERIOD_KERN*sz:0));
+          // centered on the text without a trailing period (the period hangs outside the centering): the width up to where
+          // the period starts; otherwise the whole line
+          const last=chs.length-1,hang=chs[last]==="."&&last>0,e=hang?last:chs.length;
+          // (the width of the letters themselves: without the period's kerning, which pulls the period in, not the letters, and
+          // without the last letter's trailing letter spacing; before, the kerning made the line measure short, so it sat too far right)
+          const cw=adv.slice(0,e).reduce((a,b)=>a+b,0)+(hang?PERIOD_KERN*sz:0)-ls;let x=cx0-cw/2;
+          screen();chs.forEach((c,i)=>{const a=alphaAt(i);if(a>0){ctx.globalAlpha=a;vecGlyph(c,x,by,sz,p.ink)}x+=adv[i]});ctx.setTransform(1,0,0,1,0,0)};
         if(nA>0&&vecOK(L.name))vecLine(L.name,cy0,()=>nA);
         else if(nA>0){const img=L.name.img,w=img.width/L.res*k,h=img.height/L.res*k;ctx.globalAlpha=nA;ctx.drawImage(img,(cx0-w/2)*dpr,(cy0-L.name.mid*k)*dpr,w*dpr,h*dpr)}   // (centered on the middle of its capitals)
         // the description types in letter by letter (like the tagline on the title): each letter is its own slice of
@@ -1002,7 +1037,8 @@ const Hero = (()=>{
       // the last stretch of the fly-through: the piece's color covers the whole screen (no edges left showing)
       if(p&&flyP>.7){screen();ctx.globalAlpha=eIO(clamp((flyP-.7)/.28));ctx.fillStyle=flyColor(p);ctx.fillRect(0,0,W,Hh);ctx.globalAlpha=1}
       // zoomed all the way back out: back to the normal tower
-      if(leaving.back&&bP>=1)leaving=null}
+      // (the game: this chapter is done, so the next one unlocks; after the last one the replay runs and it starts over)
+      if(leaving.back&&bP>=1){leaving=null;if(GAME){gameAt++;if(gameAt>=ORDER.length){gameAt=0;replayBtn.click()}}}}   // (after the last one: once it has fitted back in, the same replay as clicking the wordmark)
   }
 
   const replayBtn=document.getElementById("replay"),cornerEl=document.getElementById("corner"),topLogoEl=document.getElementById("topLogo"),burgerEl=document.getElementById("burger"),homeEl=document.getElementById("home");
@@ -1031,7 +1067,9 @@ const Hero = (()=>{
   // the rewind plays the same moves backwards on the same curves (so pressing REPLAY mid-animation never makes
   // anything jump or stall: time drags on, slows, turns around and runs back, RW_DRAG / RW_RAMP ms); the tilt and rise
   // ease softly into the flat circle, which then opens with the same soft ease the pieces close up with (eSoft)
-  const RW_DRAG=1000,RW_RAMP=700,RW_FLOAT=1600,RW_FALL=1.6,RW_SLOW=.45;
+  const RW_DRAG=1000,RW_RAMP=700,RW_FLOAT=2400,RW_FALL=1.6,RW_SLOW=.45;
+  const RW_OUT=500;   // ms: a replay from the settled tower fades the labels out this fast
+  const RW_BRIGHT=700,RW_RISE_IN=400,RW_SKIP=12,RW_KICK=120,RW_FAST=3,RW_FAST_FROM=0,RW_FAST_TO=1100;   // rewinding from rest: one smooth speed-up over RW_RISE_IN ms; RW_FAST x speed until RW_FAST_FROM ms before the last landing, easing to normal by RW_FAST_TO ms before it; RW_KICK ms to get going
   // the replay's opening starts while the circle is still tilting back (OPEN_LEAD ms of the timeline before it's flat);
   // openAt = when it started (real time; 0 = not yet)
   const OPEN_LEAD=650;let openAt=0,flatAt=0;
@@ -1039,7 +1077,8 @@ const Hero = (()=>{
   replayBtn.addEventListener("click",()=>{
     if(reduce){show(true);return}
     const now=performance.now();
-    leaving=null;pieces.forEach(p=>{p.h=0;p.hv=0;p.focus=false});
+    leaving=null;pieces.forEach(p=>{p.focus=false});   // (a hovered or just-clicked piece isn't snapped back to 3D: its turn eases back on its own spring, since nothing can be hovered during the rewind; snapping it made the bottom piece jolt)
+    pieces.forEach(p=>{p.dk0=p.dk||0});   // dimmed pieces (the game) fade back to full strength (RW_BRIGHT ms) while the pieces start rising
     // rewind from the last moment anything changes (not from T.end, which has idle time on the end), so something
     // starts moving the instant REPLAY is pressed
     const last=Math.max(T.done,T.logo+T.sideIn,T.expl+T.explD);
@@ -1060,7 +1099,10 @@ const Hero = (()=>{
       if(falling){const dist=end-rewind.t0,dur=dist/RW_SLOW,s0=1/RW_SLOW,x=clamp(e/dur);
         if(e<dur){rewind.tau=rewind.t0+dist*(s0*x+(3-2*s0)*x*x+(s0-2)*x*x*x);rewind.prev=now;v=0}   // eases from 1x to a stop
         else v=-T.rewindSpeed*eIO(clamp((e-dur)/(RW_RAMP*RW_FALL)))}
-      else{const D=rewind.v0?RW_DRAG:0;v=e<D?rewind.v0*(1-eIO(e/D)):-T.rewindSpeed*eIO(clamp((e-D)/RW_RAMP))}
+      else if(!rewind.v0){const fe=T.expl+T.explD,k=eIO(clamp((rewind.tau-(fe-RW_FAST_TO))/(RW_FAST_TO-RW_FAST_FROM)));
+        if(rewind.tau>fe)v=Math.max(-RW_SKIP*eIO(clamp(e/RW_KICK)),(fe-rewind.tau)/Math.max(1,now-rewind.prev));   // (stops exactly at the last landing: overshooting it in one fast frame jumped the bottom piece up)   // the labels un-type quickly: nothing else moves after the last landing (the drift runs on real time and a rest rewind has no sway tail)
+        else{if(!rewind.feAt)rewind.feAt=now;v=-(T.rewindSpeed+(RW_FAST-T.rewindSpeed)*k)*eIO(clamp((now-rewind.feAt)/RW_RISE_IN))}}   // then the pieces start rising slowly and gather speed (RW_RISE_IN ms), while the dimmed ones fade back in (RW_BRIGHT ms)
+      else{const D=RW_DRAG;v=e<D?rewind.v0*(1-eIO(e/D)):-T.rewindSpeed*eIO(clamp((e-D)/RW_RAMP))}
       rewind.tau+=v*Math.max(0,now-rewind.prev);rewind.prev=now;t=rewind.tau;swayClk=rewind.clk0+(now-rewind.at);   // (from the real moment REPLAY was pressed, not the rewind's start point)
       if(!openAt&&t<=T.lock+OPEN_LEAD)openAt=now;   // the circle starts coming apart while it's still tilting back to flat
       if(t<=T.lock){rewind=null;openMode=true;flatAt=now;start=openAt+T.openD+T.openHold-T.lock;t=now-start;   // (closes again once opened + held)   // part 2: open up, close again, on as normal
@@ -1069,20 +1111,21 @@ const Hero = (()=>{
     // once the tower is built and the sidebar is in: the chapters' outlines in the sidebar each run one lap, in turn
     if(!lapDone&&!rewind&&!leaving&&t>T.logo+T.sideIn*.8){lapDone=true;if(!reduce)document.dispatchEvent(new Event("tower-ready"))}
     frame(t);
-    replayBtn.classList.toggle("gone",t<T.logo||(isNarrow()&&sideOpen));   // appears with the sidebar; hidden while the menu is open below 1000 px
+    const navAt=rewind&&!rewind.v0?T.expl+T.explD:T.logo;   // replay from the settled tower: the nav and tagline fade out as soon as the pieces start rising (not when the timeline gets back to T.logo)
+    replayBtn.classList.toggle("gone",t<navAt||(isNarrow()&&sideOpen));   // appears with the sidebar; hidden while the menu is open below 1000 px
     sideEl.classList.toggle("on",t>T.logo);
     // clicking a piece: the menu goes away (slides out / rolls up and fades, with its tab and the narrow-screen logo button);
     // only how it looks: the tower doesn't move, and the menu's open/closed setting is kept for when you come back
     const navOut=leaving?eIO(prog(performance.now(),FLY_THROUGH?leaving.at:leaving.clk,FLY_THROUGH?LEAVE_FADE:NAV_OUT))*(1-backP(performance.now())):0;   // (no fly-through: the nav fades quickly, NAV_OUT, from the click itself, not after the hover and over the whole zoom)
     sideEl.style.opacity=navOut?1-navOut:"";menuBtn.style.opacity=navOut?1-navOut:"";replayBtn.style.opacity=navOut?1-navOut:"";
-    if(topLogoEl){topLogoEl.classList.toggle("gone",t<T.logo);topLogoEl.style.opacity=navOut?1-navOut:""}   // the logo: with the buttons
-    if(cornerEl){cornerEl.classList.toggle("gone",t<T.logo);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
+    if(topLogoEl){topLogoEl.classList.toggle("gone",t<navAt);topLogoEl.style.opacity=navOut?1-navOut:""}   // the logo: with the buttons
+    if(cornerEl){cornerEl.classList.toggle("gone",t<navAt);cornerEl.style.opacity=navOut?1-navOut:""}   // ABOUT / GET THE BOOK: with REPLAY
     if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
-    if(zoomCta)zoomCta.classList.toggle("gone",t<T.logo);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click
-    for(const id of ["altBar","altMark","tagHead","bottomFade","copyLine"]){const el=document.getElementById(id),keep=id==="altMark"||id==="bottomFade"||id==="copyLine";el.classList.toggle("gone",t<T.logo);el.style.opacity=navOut&&!keep?1-navOut:"";   // (the wordmark bottom left and the bottom feather never fade on a click)
+    if(zoomCta)zoomCta.classList.toggle("gone",t<navAt);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click
+    for(const id of ["altBar","altMark","tagHead","bottomFade","copyLine"]){const el=document.getElementById(id),keep=id==="altMark"||id==="bottomFade"||id==="copyLine";el.classList.toggle("gone",t<navAt);el.style.opacity=navOut&&!keep?1-navOut:"";   // (the wordmark bottom left and the bottom feather never fade on a click)
       el.style.transition=navOut&&!keep?(id==="altBar"?"width .4s cubic-bezier(.45,0,.35,1)":"none"):""}   // (their CSS opacity transition would make the fade lag behind)   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
-    if(burgerEl){burgerEl.classList.toggle("gone",t<T.logo);burgerEl.style.opacity=navOut?1-navOut:"";
-      if(navOut||t<T.logo)document.dispatchEvent(new Event("burger-close"))}
+    if(burgerEl){burgerEl.classList.toggle("gone",t<navAt);burgerEl.style.opacity=navOut?1-navOut:"";
+      if(navOut||t<navAt)document.dispatchEvent(new Event("burger-close"))}
     {const q=sideProg(t)*(1-navOut);
       if(isNarrow()){sideEl.style.transform="none";sideEl.style.clipPath=`inset(0 0 ${(1-q)*100}% 0 round 0 0 8px 8px)`}   // unrolls downward from the button
       else{sideEl.style.left=sideX+"px";sideEl.style.transform=`translateX(calc(${q-1} * (100% + ${sideX+2}px)))`;sideEl.style.clipPath=""}}                                          // slides in from the left
@@ -1130,7 +1173,7 @@ const Hero = (()=>{
   // Description: Proto Mono Regular at 40% of that, wrapped to 62% of the piece's width, one image per line, with the
   // x of each letter's edge (xs, so it can type in letter by letter) and the height of the middle of its capitals (mid)
   const ALT_DESC=.65;   // alternate look: the description at 65% of the name's size (40% on wide screens)
-  const leaveText=(p,w0)=>{const res=dpr*2,fs=w0*.1,ds=fs*(altLook?ALT_DESC:.4),lh=ds*1.35,c=CHAPTERS[p.id];   // (small screens: the short description, bigger)
+  const leaveText=(p,w0)=>{const res=dpr*2,fs=w0*.1,ds=fs*(altLook?ALT_DESC:.4),lh=ds*1.2,c=CHAPTERS[p.id];   // (small screens: the short description, bigger)
     const line=(txt,font,size)=>{ctx.save();ctx.font=font;ctx.letterSpacing=`${-.05*size}px`;
       const tw=ctx.measureText(txt).width,capH=ctx.measureText("H").actualBoundingBoxAscent,pad=size*.4;
       const xs=[0];for(let i=1;i<txt.length;i++)xs.push(pad+ctx.measureText(txt.slice(0,i)).width);ctx.restore();
@@ -1138,11 +1181,14 @@ const Hero = (()=>{
       const cv2=document.createElement("canvas");cv2.width=Math.ceil(W0*res);cv2.height=Math.ceil(H0*res);
       const c2=cv2.getContext("2d");c2.scale(res,res);c2.font=font;c2.letterSpacing=`${-.05*size}px`;c2.fillStyle=p.ink;c2.textBaseline="alphabetic";
       c2.fillText(txt,pad,pad+capH);return {img:cv2,xs,mid:pad+capH/2,txt,size,capH,tw}};
-    const nm=line(c.name,`400 ${fs}px ${TITLE}`,fs);
-    ctx.save();ctx.font=`400 ${ds}px ${TITLE}`;ctx.letterSpacing=`${-.05*ds}px`;const txt=altLook&&c.short?c.short:c.desc,lines=wrap(txt,w0*.62);ctx.restore();   // (small screens: the short version)
+    // a long name (APPLICATION) is scaled down so it spans at most NAME_MAX of the piece's width; shorter ones keep the size
+    const NAME_MAX=.55;let nfs=fs;{ctx.save();ctx.font=`400 ${fs}px ${TITLE}`;ctx.letterSpacing=`${-.05*fs}px`;const w=ctx.measureText(c.name).width;ctx.restore();if(w>NAME_MAX*w0)nfs=fs*NAME_MAX*w0/w}
+    const nm=line(c.name,`400 ${nfs}px ${TITLE}`,nfs);
+    ctx.save();ctx.font=`400 ${ds}px ${TITLE}`;ctx.letterSpacing=`${-.05*ds}px`;const txt=altLook&&c.short?c.short:c.desc,lines=wrap(txt,w0*(altLook?.5:.62));ctx.restore();   // (small screens: the short version)
     return {w0,res,lh,n:txt.length,name:nm,desc:lines.map(l=>line(l,`400 ${ds}px ${TITLE}`,ds))}};
   const flyColor=p=>mix(p.fill,p.stroke,.3);   // the clicked piece's face color (its hovered fill)
   function leave(id){
+    if(GAME&&pieces.some(q=>q.id===id&&locked(q)))return;   // the game: a locked chapter can't be opened (keyboard, menu)
     if(leaving)return;
     // the click's move only starts once the piece is fully in its hover state (turned flat and shrunk): if it isn't yet
     // (a tap, the keyboard, a quick click), it finishes the hover first (pend; the frame starts the move when it's done)
@@ -1418,16 +1464,30 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
     btn.setAttribute("aria-expanded", v); btn.setAttribute("aria-label", v ? "Close menu" : "Open menu");
     logo.classList.toggle("open", v); logo.setAttribute("aria-expanded", v);
     // the outline around the circle + caret widens to take in the buttons (closed width is in style.css)
-    const bar = document.getElementById("altBar"); bar.style.width = v ? openW() + "px" : ""; fit(); };
+    const bar = document.getElementById("altBar"); bar.style.width = v ? openW() + "px" : ""; bar.classList.toggle("open", v); fit(); openSeq(v); };   // (open: the outline turns the wordmark's darker grey, style.css)
   // on small screens the whole bar (open or closed) is scaled down from its top-left corner so that, open, it keeps the
   // same distance from the right edge as from the left and top
+  // opening the menu: the buttons' outlines un-outline and outline again one after the other (strokeLap, MENU_LAP_STAG ms apart; each later one is that much quicker, so they all finish together), then both glow once at the same time in their own colors (.mglow, style.css);
+  // closing the menu stops whatever hasn't started yet
+  const MENU_LAP_AT = 250, MENU_LAP_STAG = 250, MENU_GLOW_GAP = 0;   // ms: first lap after the menu starts opening; the next one this much later; pause between the last lap and the glow
+  let seqT = [];
+  const openSeq = v=>{ seqT.forEach(clearTimeout); seqT = [];
+    const bs = [...menu.querySelectorAll(".side-cta.lined")]; bs.forEach(b=>b.classList.remove("mglow"));
+    if (!v || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    bs.forEach((b, i)=>seqT.push(setTimeout(()=>strokeLap(b, LAP.dur - i*MENU_LAP_STAG), MENU_LAP_AT + i*MENU_LAP_STAG)));
+    seqT.push(setTimeout(()=>bs.forEach(b=>{ b.classList.remove("mglow"); void b.offsetWidth; b.classList.add("mglow"); b.addEventListener("animationend", ()=>b.classList.remove("mglow"), {once:true}); }), MENU_LAP_AT + LAP.dur + MENU_GLOW_GAP)); };
   const openW = ()=>Math.round(menu.offsetLeft + menu.offsetWidth + 9.35);   // (+ the right padding, which includes the outline; whole px, so the outline's right side sits on the pixels the same way as its left)
   const fit = ()=>{ const bar = document.getElementById("altBar"); if (!bar.offsetParent) return;
-    const room = innerWidth - 2*bar.offsetLeft, k = Math.min(1, room/openW());
+    const room = innerWidth - 2*bar.offsetLeft, base = document.getElementById("home").classList.contains("alt") ? 9/11 : 1,   // smaller screens: 9/11 size, like GET THE BOOK and the wordmark
+      k = Math.min(base, room/openW());
     bar.style.transform = k < 1 ? `scale(${k.toFixed(4)})` : ""; };
   addEventListener("resize", fit); document.addEventListener("alt-change", fit); if (document.fonts) document.fonts.ready.then(fit);
-  btn.addEventListener("click", e=>{ e.stopPropagation(); set(!menu.classList.contains("open")); });
-  logo.addEventListener("click", e=>{ e.stopPropagation(); set(!menu.classList.contains("open")); });
+  btn.addEventListener("click", e=>{ e.stopPropagation(); const opening = !menu.classList.contains("open"); set(opening); });
+  logo.addEventListener("click", e=>{ e.stopPropagation(); const opening = !menu.classList.contains("open"); set(opening);
+    // the four-color circle spins once around: clockwise when the menu opens, counterclockwise when it closes
+    const mini = logo.querySelector(".mini");
+    if (mini && !matchMedia("(prefers-reduced-motion: reduce)").matches) mini.animate([{transform:"rotate(0deg)"},{transform:opening ? "rotate(360deg)" : "rotate(-360deg)"}], {duration:LOGO_SPIN, easing:"cubic-bezier(.2,0,.3,1)"}); });
+  const LOGO_SPIN = 700;   // ms: one turn of the circle
   document.addEventListener("burger-close", ()=>set(false));
   menu.addEventListener("click", e=>{ if (e.target.closest("a,button")) set(false); });   // picking an item closes it
   document.addEventListener("keydown", e=>{ if (e.key === "Escape") set(false); });
@@ -1452,7 +1512,7 @@ route();
 // opacity 1/(n-i), so together the line fades from nothing to full over the fade length at each end (LAP.fade, path %;
 // smaller while the gap or the line is still short, so it's a closed, crisp outline at rest)
 const LAP = { dur: 1600, ease: [.45, 0, .35, 1], n: 7, fade: 9 };
-function strokeLap(b){
+function strokeLap(b, dur = LAP.dur){
   const svg = b.querySelector(".btn-line"); if (!svg) return;
   if (!svg._fd){ const ln = svg.querySelector(".ln"); svg._fd = [];
     for (let i = 0; i < LAP.n; i++){ const r = ln.cloneNode(); r.setAttribute("class", "fd"); r.style.opacity = (1/(LAP.n - i)).toFixed(3); svg.appendChild(r); svg._fd.push(r); } }
@@ -1462,7 +1522,7 @@ function strokeLap(b){
   svg.classList.add("lapping");
   const frame = now=>{
     if (svg._lap !== id) return;   // a newer lap took over
-    const t = Math.min(1, (now - t0)/LAP.dur), x = 200 * ease(t);
+    const t = Math.min(1, (now - t0)/dur), x = 200 * ease(t);
     const a = x < 100 ? x : 0, L = x < 100 ? 100 - x : x - 100;   // the visible part: from a, L long
     const f = Math.max(0, Math.min(LAP.fade, (100 - L)/2, L/2));
     svg._fd.forEach((r, i)=>{ const sh = f * i/(LAP.n - 1), len = L - 2*sh;
