@@ -243,6 +243,7 @@ const Hero = (()=>{
   const credSub=u=>(li,i,ch)=>{const k=credK[li][i];if(k<0||u>=CRED_FIRST+k*(CRED_DUR-CRED_FIRST)/Math.max(1,credN-1))return ch;
     const b=Math.floor(Math.max(0,u)/CRED_CYC),h=Math.imul(k*7919+b*104729+credSeed,2654435761)>>>0;return CRED_CAPS[h%26]};
   const credSeed=Math.random()*1e6|0;
+  const LEAVE_SCR={desc:220};   // the clicked piece's description unscrambles as it types in (ms; see the leave text in frame()); the name just fades in
   const credFade=u=>()=>eIO(clamp(u/CRED_FADE));
   T.textOut=T.lock;   /* the words fade as soon as the circle starts turning */T.turn=T.lock;   // the pieces close and the tilt/rise start at the same moment
   T.expl=T.turn;   // the circle rises while it tilts: same start, length and easing, so it reads as one move
@@ -632,6 +633,7 @@ const Hero = (()=>{
   // cell across, a slow wave. Shows from the middle out with the end page (freeT0, GRID_IN), fades out on a reset. (BG_IN: unused now)
   const BG_CELL=360,BG_SIZE=.41,BG_ROW=.5,   // (was 240 / .62 / .56: about half as many circles now, same size)
   BG_A=.14,BG_HOLD=700,BG_STAG=200,BG_DROP=1400,BG_WAVE_X=160,BG_IN=1500;
+  const BG_CELL_SQ=18;   // a cell is always this many grid squares wide (even, so half cells and rows are whole squares), so the circles scale with the grid's squares, which follow the top-left title: about 378 px on a 1440 px screen (what BG_CELL = 360 rounded to before), smaller on smaller screens; BG_CELL itself is no longer used
   const BG_PERMS=[[2,0,3,1],[1,3,0,2],[3,2,1,0],[0,2,1,3]];   // which piece colors go where, cell by cell (a different order from the real circle, so each reads as another brand)
   const bgOn=t=>freeLay&&t>=freeT0();   // the game done: the background pattern runs from the end page's reveal on
   const blocked=p=>locked(p)||gameEnding;
@@ -685,6 +687,7 @@ const Hero = (()=>{
   const GRID_FADE=.55;   // the grid is full strength out to this fraction of the way to the corners, then fades to nothing
   const GRID_FADE_FREE=[.25,.8];   // the end page: a stronger, wider fade: full strength only out to 25% of the way to the corners, gone at 80%
   const FADE_X_FREE=.75;   // the end page: the fade is an ellipse, reaching 1/0.75 = 1.33x as far left and right as up and down (grid and falling circles)
+  // (FADE_SIDE / FADE_TALL, the home page's upright ellipse on smaller screens, were removed: the home page fades exactly like the end page)
   let fromCircle=false;   // true when the home page was reached from another page (no fly-in, circle already closed)
   let hov=null;
   const inPoly=([x,y],P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
@@ -902,9 +905,9 @@ const Hero = (()=>{
         for(let j=Math.floor(-oy/gz);oy+j*gz<=Hh;j++)ctx.fillRect(0,Math.round((oy+j*gz)*dpr),cv.width,lw)}
       // fade the grid out gradually toward the corners (only the grid is on the canvas at this point, so only it fades)
       const R0=Math.hypot(cv.width,cv.height)/2,fade=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,R0);
-      const fA=freeLay?GRID_FADE_FREE[0]:GRID_FADE,fB=freeLay?GRID_FADE_FREE[1]:1;
+      const fA=GRID_FADE_FREE[0],fB=GRID_FADE_FREE[1];   // (the home page now fades exactly like the end page, GRID_FADE_FREE; it used GRID_FADE, full strength to 55%, gone at the corners)
       fade.addColorStop(0,"#000");fade.addColorStop(fA*gRev,"#000");fade.addColorStop(Math.max(fA*gRev+.001,fB*gRev),"rgba(0,0,0,0)");
-      if(freeLay){const sx=1/FADE_X_FREE;ctx.setTransform(sx,0,0,1,cv.width/2*(1-sx),0)}   // (the end page: stretched sideways into an ellipse)
+      {const sx=1/FADE_X_FREE;ctx.setTransform(sx,0,0,1,cv.width/2*(1-sx),0)}   // (stretched sideways into an ellipse, FADE_X_FREE; the home page and the end page alike, at every screen size: the home page's smaller-screen upright ellipse, FADE_SIDE / FADE_TALL, was removed so the two match)
       ctx.globalCompositeOperation="destination-in";ctx.fillStyle=fade;ctx.fillRect(-cv.width,0,3*cv.width,cv.height);ctx.globalCompositeOperation="source-over";ctx.setTransform(1,0,0,1,0,0)}
 
 
@@ -919,7 +922,7 @@ const Hero = (()=>{
       const gA=(rewind?1-eIO(clamp((now-rewind.at)/RW_OUT)):1),BG="#fdfcf7",k=loopK();
       // (on the grid: a cell is a whole even number of grid squares wide, so half cells and rows (half a cell) are whole squares; a
       //  circle sits in the middle of the screen, where the grid's center lines cross, and every circle is centered on a grid crossing)
-      const gq=GRIDINFO.g||24,cw=Math.max(2,Math.round(BG_CELL/(2*gq)))*2*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,Z=cam?cam.Z:1;
+      const gq=GRIDINFO.g||24,cw=BG_CELL_SQ*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,Z=cam?cam.Z:1;
       const g=BG_SIZE*cw/(2*R)*Z,dz=2*ch*Z/(g*sT),N=Math.max(1,Math.min(5,Math.ceil(g*H*sT*dpr))),P=BG_HOLD+3*BG_STAG+BG_DROP;
       const bR=Math.hypot(W,Hh)/2,bgFade=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,y-Hh/2)/bR;return eIO(clamp((GRID_FADE_FREE[1]-d)/(GRID_FADE_FREE[1]-GRID_FADE_FREE[0])))};   // full strength near the middle, gone toward the corners
       {const rr=BG_SIZE*cw/2;let c=0;while(c>-40){const x=W/2+(c-1)*cw/2+rr;if(x<=0||bgFade(x,Hh/2)<=.02)break;c--}bgColMin=c}   // (the leftmost column that still shows: on screen and not faded out, counting the circle's width; the title's rescramble ends as its drop ends)
@@ -1246,7 +1249,7 @@ const Hero = (()=>{
         const vecOK=ln=>PP&&[...ln.txt].every(c=>PP.g[c]);
         const WORD_TIGHT=.25,PERIOD_KERN=.15;   // WORD_TIGHT: also taken off after each comma   // PERIOD_KERN: a period sits 0.15 em closer to the letter before it (like the header)
           // spaces between words 0.25 em narrower (like the "Four parts. / One brand." header)
-        const vecLine=(ln,cy,alphaAt)=>{const sz=ln.size*k,ls=-.05*sz,chs=[...ln.txt],by=cy+ln.capH*k/2;
+        const vecLine=(ln,cy,alphaAt,subAt)=>{const sz=ln.size*k,ls=-.05*sz,chs=[...ln.txt],by=cy+ln.capH*k/2;
           const adv=chs.map((c,i)=>PP.g[c][0]*sz/PP.upm+ls-(c===" "?WORD_TIGHT*sz:0)-(chs[i+1]==="."?PERIOD_KERN*sz:0)-(c===","?WORD_TIGHT*sz:0));   // (after a comma the gap is 0.25 em narrower again, the same as the spaces: the comma's own cell leaves extra room)
           // centered on the text without a trailing period (the period hangs outside the centering): the width up to where
           // the period starts; otherwise the whole line
@@ -1254,13 +1257,18 @@ const Hero = (()=>{
           // (the width of the letters themselves: without the period's kerning, which pulls the period in, not the letters, and
           // without the last letter's trailing letter spacing; before, the kerning made the line measure short, so it sat too far right)
           const cw=adv.slice(0,e).reduce((a,b)=>a+b,0)+(hang?PERIOD_KERN*sz:0)-ls;let x=cx0-cw/2;
-          screen();chs.forEach((c,i)=>{const a=alphaAt(i);if(a>0){ctx.globalAlpha=a;vecGlyph(c,x,by,sz,p.ink)}x+=adv[i]});ctx.setTransform(1,0,0,1,0,0)};
-        if(nA>0&&vecOK(L.name))vecLine(L.name,cy0,()=>nA);
+          screen();chs.forEach((c,i)=>{const a=alphaAt(i);if(a>0){ctx.globalAlpha=a;vecGlyph(subAt?subAt(i,c):c,x,by,sz,p.ink)}x+=adv[i]});ctx.setTransform(1,0,0,1,0,0)};
+        // the description unscrambles as it comes in (like the credit and the end page's title): each letter
+        // cycles through random capitals (a new one every CRED_CYC ms) and settles on its own letter;
+        // each description letter cycles for LEAVE_SCR.desc ms after it types in (Proto Mono is monospaced, so the
+        // random letters take the same room)
+        const scrCh=(k,u,c)=>{if(c===" "||c==="."||c===",")return c;const b=Math.floor(Math.max(0,u)/CRED_CYC),h=Math.imul(k*7919+b*104729+credSeed,2654435761)>>>0;const r=CRED_CAPS[h%26];return PP.g[r]?r:c};
+        if(nA>0&&vecOK(L.name))vecLine(L.name,cy0,()=>nA);   // (the chapter name just fades in, no scramble)
         else if(nA>0){const img=L.name.img,w=img.width/L.res*k,h=img.height/L.res*k;ctx.globalAlpha=nA;ctx.drawImage(img,(cx0-w/2)*dpr,(cy0-L.name.mid*k)*dpr,w*dpr,h*dpr)}   // (centered on the middle of its capitals)
         // the description types in letter by letter (like the tagline on the title): each letter is its own slice of
         // its line's image, fading in over T.descFade ms, T.descStep ms after the one before
         if(dA>0&&L.desc.every(vecOK)){let j=0;L.desc.forEach((ln,r)=>{const j0=j;
-            vecLine(ln,cy0+(r-(L.desc.length-1)/2)*L.lh*k,i=>dA*clamp((dT-(j0+i)*T.descStep)/T.descFade));j+=[...ln.txt].length+1})}
+            vecLine(ln,cy0+(r-(L.desc.length-1)/2)*L.lh*k,i=>dA*clamp((dT-(j0+i)*T.descStep)/T.descFade),(i,c)=>{const u=dT-(j0+i)*T.descStep;return u>=LEAVE_SCR.desc?c:scrCh(100+j0+i,u,c)});j+=[...ln.txt].length+1})}
         else if(dA>0){let j=0;L.desc.forEach((ln,r)=>{const img=ln.img,R=L.res,w=img.width/R*k,h=img.height/R*k,
             lx=cx0-w/2,ly=cy0+(r-(L.desc.length-1)/2)*L.lh*k-ln.mid*k;
           for(let i=0;i<ln.xs.length-1;i++,j++){const a=dA*clamp((dT-j*T.descStep)/T.descFade);if(a<=0)continue;
@@ -1270,7 +1278,7 @@ const Hero = (()=>{
         ctx.globalAlpha=1;
         // no fly-through: the hold lasts ZOOM_STAY ms after the description has typed in (counted again after the
         // bottom-right GET THE BOOK button was last hovered), then it zooms back out
-        if(!FLY_THROUGH){const revAt=zoomAt+T.descAt+L.n*T.descStep+T.descFade;   // (when this description has finished typing)
+        if(!FLY_THROUGH){const revAt=zoomAt+T.descAt+L.n*T.descStep+Math.max(T.descFade,LEAVE_SCR.desc);   // (when this description has finished typing)
           if(zoomCta&&zoomCta.matches(":hover"))leaving.stay=now;
           if(!leaving.back&&now>Math.max(revAt+T.capIn,leaving.stay||0)+ZOOM_STAY)zoomBack()}}
       // the last stretch of the fly-through: the piece's color covers the whole screen (no edges left showing)
@@ -1610,6 +1618,9 @@ function route(){
   if (PLACEHOLDER_PAGES.includes(id)){ if (current) return; id = ""; }   // opened directly: show home
   const isAb = id === "about";   // the About page: shown inside the home view (#home.about-on), so the nav stays the same
   const homeV = document.getElementById("home");
+  // the nav pieces fade in together with the page's text every time the About page opens, even if they were already showing
+  // (opened from the menu), so nothing shows before the content (.ab-fadein, style.css)
+  const abNav = isAb && current !== "about" ? ["altBar","altMark","copyLine","zoomCta"].map(i => document.getElementById(i)).filter(Boolean) : [];
   homeV.classList.toggle("about-on", isAb);
   if (isAb){ if (current === "about") return; current = "about"; Hero.hide();
     homeV.classList.add("on"); document.getElementById("chapter").classList.remove("on"); document.documentElement.classList.add("home-on");
@@ -1618,6 +1629,7 @@ function route(){
     ab.scrollTop = 0; gr.style.setProperty("--g", ABGRID.g + "px"); gr.style.setProperty("--gy", (ABGRID.oy || 0) + "px");   // (the home page's grid: same squares, same rows)
     if (abLayout) abLayout();   // line the box, its tabs, the lines, squares and button up with the grid (end of this file)
     for (const e of [ab, gr]){ e.classList.remove("rev"); void e.offsetWidth; if (!matchMedia("(prefers-reduced-motion: reduce)").matches) e.classList.add("rev"); }   // the grid spreads out from the middle, the text fades in
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) for (const e of abNav){ e.classList.remove("ab-fadein"); void e.offsetWidth; e.classList.add("ab-fadein"); e.addEventListener("animationend", function f(ev){ if (ev.animationName === "abNavIn"){ e.classList.remove("ab-fadein"); e.removeEventListener("animationend", f); } }); }
     document.dispatchEvent(new Event("burger-close"));
     return; }
   const isCh = !!CHAPTERS[id];
@@ -1795,12 +1807,15 @@ function fitSidebar(){
   const px = n => parseFloat(home.style.getPropertyValue(n)) || 0, rnd = v => Math.round(v * GRID_DPR()) / GRID_DPR(),
     near = y => GRIDINFO.oy + Math.round((y - GRIDINFO.oy) / g) * g;   // the nearest grid row to y
   // the elements snap to the nearest grid line (each measured where it would be without its snap):
-  // the top-left nav: its bottom outline (its top kept at least 6 px from the screen's top edge) (--navSnap)
+  // the top-left nav: its top outline on the nearest grid line, at least 6 px from the screen's top edge (--navSnap); GET THE
+  // BOOK's bottom outline then goes the same distance from the bottom edge (below), which is a grid line too, since the grid is
+  // centered (so the nav and the bottom row always have the same padding from their edges; the nav's bottom outline used to snap)
+  let navT = null;
   const bar = document.getElementById("altBar"), br = bar && bar.offsetParent ? bar.getBoundingClientRect() : null; let navB = null;
   if (br && br.height > 0){ const s0 = px("--navSnap"), k = br.height / (bar.offsetHeight || br.height),
-      top0 = br.top - hr.top - s0, b0 = br.bottom - hr.top - .675 * k - s0;
-    let y = near(b0); while (y - (b0 - top0) < 6) y += g;
-    home.style.setProperty("--navSnap", (rnd(y) - b0).toFixed(2) + "px"); navB = rnd(y); }
+      t0 = br.top - hr.top + .675 * k - s0, b0 = br.bottom - hr.top - .675 * k - s0;
+    let y = near(t0); while (y - .675 * k < 6) y += g;
+    home.style.setProperty("--navSnap", (rnd(y) - t0).toFixed(2) + "px"); navT = rnd(y); navB = b0 + rnd(y) - t0; }
   // the title: the bottom of each line's capitals (its baseline; its capitals at least the --tagGap distance under the nav) (--tagSnap; the counter follows it)
   if (r.height > 0){ const s0 = px("--tagSnap"), b0 = tagProbe.firstElementChild.getBoundingClientRect().bottom - hr.top - s0,   // (an empty inline-block sits on the baseline)
       capH = parseFloat(cs.fontSize) * .7;
@@ -1812,7 +1827,7 @@ function fitSidebar(){
   // measured, so it still works on the end page, where it's hidden
   { const ak = home.classList.contains("alt") ? (px("--ak") || 1) : 1, sw = 1.35 * ak,
       b0 = Hh - Math.round(Math.min(28, Math.max(14, .03 * innerWidth))) - sw / 2;
-    let y = near(b0); while (y > 0 && Hh - (y + sw / 2) < 10) y -= g;
+    let y = navT != null ? Hh - navT : near(b0); if (navT == null) while (y > 0 && Hh - (y + sw / 2) < 10) y -= g;   // (the nav's top padding, mirrored)
     home.style.setProperty("--botSnap", (rnd(y) - b0).toFixed(2) + "px"); }
   // the end page (#home.free): the title in the middle, BRAND / [DIS]ASSEMBLY: its line spacing a whole number of squares
   // (--midLH) and the middle of its capitals on the nearest grid line, centered in 2 squares (--midSnap); the buttons under it move with it, and
@@ -1823,14 +1838,14 @@ function fitSidebar(){
       midProbe.innerHTML = 'B<span style="display:inline-block;width:0;height:0"></span><br>B'; home.appendChild(midProbe); }
     const fs = parseFloat(getComputedStyle(midProbe).fontSize);
     if (fs > 0){ home.style.setProperty("--midLH", (Math.max(1, Math.round(fs * 1.05 / g)) * g).toFixed(3) + "px");
-      const m0 = px("--midSnap"), b0 = midProbe.firstElementChild.getBoundingClientRect().bottom - hr.top - m0,
+      const m0 = px("--midSnap"), bsh = px("--boxShift"), b0 = midProbe.firstElementChild.getBoundingClientRect().bottom - hr.top - m0 - bsh,   // (bsh: measured as if not shifted inside the outline, --boxShift; otherwise every re-fit, e.g. opening the nav, moved them again)
         mc = (midCv || (midCv = document.createElement("canvas").getContext("2d")));
       mc.font = `400 ${fs}px "Proto Mono"`; const capH = mc.measureText("B").actualBoundingBoxAscent || fs * .7,
         c = b0 - capH / 2, ms = rnd(near(c)) - c;   // (the capitals' middle on a grid line: each line centered in a block of 2 squares; its line spacing is whole squares, so both lines are)
       home.style.setProperty("--midSnap", ms.toFixed(2) + "px");
       const bt = document.getElementById("tagCta");
       if (bt && bt.offsetParent){ const r2 = bt.getBoundingClientRect(), k = r2.height / (bt.offsetHeight || r2.height),
-          c0 = (r2.top + r2.bottom) / 2 - hr.top - m0 - px("--btnSnap") + ms;   // (the buttons' middle on a grid line)
+          c0 = (r2.top + r2.bottom) / 2 - hr.top - m0 - bsh - px("--btnSnap") + ms;   // (the buttons' middle on a grid line)
         home.style.setProperty("--btnSnap", (rnd(near(c0)) - c0).toFixed(2) + "px"); } } }
 }
 if (document.fonts){ document.fonts.ready.then(fitSidebar); document.fonts.addEventListener("loadingdone", fitSidebar); }
@@ -2174,12 +2189,49 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     const colX=i=>Math.round(i*g*r)/r;for(let i=0;colX(i)<W;i++)cx.fillRect(colX(i),0,1/r*Math.round(r),H);
     const oy=ABGRID.oy||0;for(let j=Math.floor((st-oy)/g)-1;;j++){const y=Math.round((lineY(j)-st)*r)/r;if(y>H)break;if(y>-1)cx.fillRect(0,y,W,1/r*Math.round(r))}};   // the grid moves with the text
   about.addEventListener("scroll",scroll,{passive:true});
+  // the three sections, each in its own box: 1. the title + lead paragraph, 2. THE FOUR CHAPTERS, 3. THE AUTHOR; dashed and
+  // marching like the end page's outline (#tagBox): 1.5 px, 8 px dashes with round ends fitted evenly around, 12 px corners,
+  // no fill. With the grid: the sides one square outside the text column (on grid lines), the top and bottom on the nearest
+  // grid lines at least AB_BOX.pad px clear of the text, and at least AB_BOX.gap squares between two boxes (a section is moved
+  // down by whole squares if needed, so it stays on the grid). Without the grid (under 700 px): AB_BOX.padNo px around the
+  // text, the sides on the column's edges (its padding is widened by that much in style.css), AB_BOX.gapNo px apart.
+  const AB_BOX={pad:12,gap:1,padNo:14,gapNo:14,navNo:16,r:12,D:8,march:1350};
+  // the outline's thickness scales with the window's overall size (its diagonal): 1.5 px at a 1440 x 900 window (AB_SW) and bigger, down to AB_SW.min of that
+  const AB_SW={w:1440,h:900,min:.6},abSW=()=>1.5*Math.min(1,Math.max(AB_SW.min,Math.hypot(innerWidth,innerHeight)/Math.hypot(AB_SW.w,AB_SW.h)));window.abSW=abSW;
+  let bxEl=null;
+  const boxes=(grid,Y,B)=>{if(!bxEl){bxEl=document.createElement("div");bxEl.className="ab-boxes";bxEl.setAttribute("aria-hidden","true");box.prepend(bxEl)}
+    const g=GS(),t=box.querySelector(".ab-title"),ld=box.querySelector(".ab-lead"),sec=[...box.querySelectorAll(".ab-sec")];
+    const vis=el=>el&&el.offsetParent&&el.getBoundingClientRect().height>0;
+    const bot=(els)=>{let b=-1e9;for(const e of els)if(vis(e))b=Math.max(b,B(e));return b};
+    const blocks=[{top:()=>Y(t),bot:()=>bot([t,ld])}];
+    sec.forEach((s,i)=>{const h=s.querySelector(".ab-h");blocks.push({s,top:()=>Y(h),bot:()=>bot(s.querySelectorAll(".ab-h,.ab-parts .sw,.ab-parts .nm,.ab-parts .d,.ab-author p,.ab-btns a"))})});
+    const prevL=y=>{let j=Math.floor((y-(ABGRID.oy||0))/g)+1;while(lineY(j)>y+1e-6)j--;return lineY(j)},
+      nextL=y=>{let j=Math.ceil((y-(ABGRID.oy||0))/g)-1;while(lineY(j)<y-1e-6)j++;return lineY(j)};
+    const pad=grid?AB_BOX.pad:AB_BOX.padNo,rects=[];let lastB=null;
+    for(const bk of blocks){
+      const edge=()=>grid?prevL(bk.top()-pad):bk.top()-pad;
+      if(bk.s&&lastB!=null){const need=grid?lastB+AB_BOX.gap*g:lastB+AB_BOX.gapNo,y=edge();
+        if(Math.abs(y-need)>.01){const m=parseFloat(getComputedStyle(bk.s).marginTop)||0,dy=grid?Math.round((need-y)/g)*g:need-y;bk.s.style.marginTop=(m+dy)+"px"}}   // (exactly AB_BOX.gap squares between two boxes, always: the section moves up or down by whole squares)
+      const y0=edge(),y1=grid?nextL(bk.bot()+pad):bk.bot()+pad;rects.push([y0,y1]);lastB=y1}
+    const br=box.getBoundingClientRect(),cs=getComputedStyle(box),cl=parseFloat(cs.paddingLeft),cr=parseFloat(cs.paddingRight),
+      ext=grid?g:AB_BOX.padNo,x0=cl-ext,x1=box.clientWidth-cr+ext,by=Y(box),sw=abSW(),{r,D}=AB_BOX;
+    let html="";
+    for(const [y0,y1] of rects){const bw=x1-x0,bh=y1-y0;if(bh<=2*r)continue;
+      const len=2*(bw-2*r)+2*(bh-2*r)+2*Math.PI*r,n=Math.max(4,Math.round(len/(D+4.5))),gv=len/n-D;
+      html+=`<svg style="left:${(x0-sw/2).toFixed(2)}px;top:${(y0-by-sw/2).toFixed(2)}px" width="${(bw+sw).toFixed(2)}" height="${(bh+sw).toFixed(2)}"><rect x="${sw/2}" y="${sw/2}" width="${bw.toFixed(2)}" height="${bh.toFixed(2)}" rx="${r}" stroke-width="${sw.toFixed(2)}" stroke-dasharray="${(D-sw).toFixed(2)} ${(gv+sw).toFixed(3)}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${AB_BOX.march}ms"/></svg>`}
+    if(bxEl._h!==html){bxEl._h=html;bxEl.innerHTML=html}
+    // the first box at least one grid square (no grid: AB_BOX.navNo px) under the top-left nav's bottom edge: if it comes
+    // closer, the whole page moves down by whole squares (so it stays on the grid; the boxes move with it)
+    const bar=document.getElementById("altBar"),nr=bar&&bar.offsetParent?bar.getBoundingClientRect():null;
+    if(nr&&nr.height>0&&rects.length){const nb=nr.bottom-about.getBoundingClientRect().top+about.scrollTop,need=nb+(grid?g:AB_BOX.navNo),y0=rects[0][0];
+      if(y0<need-.01){const dy=grid?Math.ceil((need-y0-.01)/g)*g:need-y0;box.style.marginTop=((parseFloat(getComputedStyle(box).marginTop)||0)+dy)+"px"}}};
   const layout=()=>{if(!document.getElementById("home").classList.contains("about-on"))return;
     fitSidebar();const g=ABGRID.g,oy=ABGRID.oy||0,Wv=about.clientWidth,Hv=about.clientHeight;
     scroll();
     if(noGrid()){   // no grid: undo every adjustment, back to the plain layout from style.css
       for(const el of [box,...box.querySelectorAll(".ab-title,.ab-lead,.ab-sec,.ab-parts li,.ab-author,.ab-author p,.ab-author .ab-btns")])
         for(const k of ["width","maxWidth","marginLeft","marginRight","marginTop","marginBottom","padding","paddingTop","paddingBottom","lineHeight","translate"])el.style[k]="";
+      {const t0=about.getBoundingClientRect().top;boxes(false,el=>el.getBoundingClientRect().top-t0+about.scrollTop,el=>el.getBoundingClientRect().bottom-t0+about.scrollTop)}   // (the three section boxes, AB_BOX)
       draw();return}
     const top0=about.getBoundingClientRect().top,
       Y=el=>el.getBoundingClientRect().top-top0+about.scrollTop,      // an element's top, in the scrolling page
@@ -2227,12 +2279,24 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     // a second invisible marker at the end of the text gives that baseline; the outline's stroke is centered on the line's pixel)
     if(btn&&ap){let me=ap.querySelector(".ab-bl.end");if(!me){me=document.createElement("span");me.className="ab-bl end";me.setAttribute("aria-hidden","true");ap.append(me)}
       const c=btn.getBoundingClientRect().bottom-top0+about.scrollTop+.825;btn.style.translate=`0 ${Y(me)+.5-c}px`}
+    boxes(true,Y,B);   // the three section boxes (AB_BOX), moving a section down whole squares if two boxes would come too close
     // the box's bottom onto a grid line
     const b=B(box);box.style.paddingBottom=pt+(next(b)-b)+"px";
     sq={n,m:Math.round(box.offsetHeight/g),p:P};draw()};
   new ResizeObserver(draw).observe(box);addEventListener("resize",layout);
   if(document.fonts){document.fonts.ready.then(layout);document.fonts.addEventListener("loadingdone",layout)}layout();   // (again whenever a font finishes loading: the text's font, e.g. Jost, may only load once the page shows, and a fallback font's metrics put everything a few px off)
   return layout})();
+// the About page's lines (under the title and under each section heading): dashed and marching right like the end page's
+// divider (#tagRule): 1.5 px, 8 px dashes with round ends, the gaps stretched evenly (about 4.5 px) so a whole dash sits at
+// each end, one dash + gap every AB_RULE_MARCH ms (@keyframes ruleMarch in style.css); an inline SVG in a .ab-rule span at
+// the bottom of each element, redrawn when its width changes
+(()=>{const AB_RULE_MARCH=1350;
+  const draw=el=>{let s=el.querySelector(":scope>.ab-rule");if(!s){s=document.createElement("span");s.className="ab-rule";s.setAttribute("aria-hidden","true");el.appendChild(s)}
+    const w=el.clientWidth;if(!w)return;const sw=window.abSW?window.abSW():1.5,wk=w.toFixed(1)+"/"+sw.toFixed(2);if(s._w===wk)return;s._w=wk;s.style.height=sw+"px";
+    const D=8,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
+    s.innerHTML=`<svg width="${w}" height="${sw}"><line x1="${sw/2}" y1="${sw/2}" x2="${w-sw/2}" y2="${sw/2}" stroke-width="${sw.toFixed(2)}" stroke-dasharray="${(D-sw).toFixed(2)} ${gv+sw}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${AB_RULE_MARCH}ms"/></svg>`};
+  const els=document.querySelectorAll("#about .ab-title, #about .ab-h");if(!els.length)return;
+  const ro=new ResizeObserver(es=>es.forEach(e=>draw(e.target)));els.forEach(el=>{draw(el);ro.observe(el)});addEventListener("resize",()=>els.forEach(draw))})();
 
 
 // the game-done page: HOME, ABOUT, PORTFOLIO and GET THE BOOK in a row under the title, 14 px apart, centered together
@@ -2252,37 +2316,41 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     const fs=parseFloat(getComputedStyle(th).fontSize),m=ruCv||(ruCv=document.createElement("canvas").getContext("2d"));m.font=`400 ${fs}px "Proto Mono"`;
     const a=rr(f,fi),b=rr(l,li);return [a.left-m.measureText("[").actualBoundingBoxLeft,b.left+m.measureText("Y").actualBoundingBoxRight]};   // (the final letters' edges, "[" and "Y", even while the title scrambles: Proto Mono is monospaced, so the letter boxes don't move and the buttons stay put)
   const place=()=>{const on=bs.filter(([b])=>b.offsetWidth>0);if(!on.length)return;const P=on.reduce((s,[b])=>s+b.offsetWidth,0)+14*(on.length-1);
-    const wide=home.classList.contains("free"),ink=wide?inkSpan():null,T=ink?ink[1]-ink[0]:0,k=T>0?T/P:1;home.style.setProperty("--taK",k.toFixed(4));
+    const wide=home.classList.contains("free"),ink=wide?inkSpan():null,T=ink?ink[1]-ink[0]:0,k=T>0?T/P:1;const kS=k.toFixed(4);if(home.style.getPropertyValue("--taK")!==kS){home.style.setProperty("--taK",kS);if(wide&&typeof fitSidebar==="function")fitSidebar()}   // (the buttons' size changed: snap them to the grid again, fitSidebar measures their middle at this size)
     const hb=home.getBoundingClientRect(),dx=ink?(ink[0]+ink[1])/2-(hb.left+hb.width/2):0;   // (the row and the divider are centered on the ink, not the box)
     let x=-P*k/2+dx;for(const [b,v] of on){home.style.setProperty(v,x.toFixed(2)+"px");x+=(b.offsetWidth+14)*k}
     // the divider: exactly halfway between the baseline of the title's second line and the top of the buttons, as wide as the
     // [DIS]ASSEMBLY line
-    const ru=document.getElementById("tagRule");if(ru&&th&&th.classList.contains("mid")){const hr=home.getBoundingClientRect(),tr=th.getBoundingClientRect(),cs=getComputedStyle(th),
+    const ru=document.getElementById("tagRule");if(ru&&th&&th.classList.contains("mid")){const s0=parseFloat(home.style.getPropertyValue("--boxShift"))||0;   // (everything below is measured as if not shifted, --boxShift)
+      const hr=home.getBoundingClientRect(),tr=th.getBoundingClientRect(),cs=getComputedStyle(th),
         fs=parseFloat(cs.fontSize),L=cs.lineHeight.endsWith("px")?parseFloat(cs.lineHeight):fs*1.05,m=ruCv||(ruCv=document.createElement("canvas").getContext("2d"));
       m.font=`400 ${fs}px "Proto Mono"`;const mt=m.measureText("B"),A=mt.fontBoundingBoxAscent||fs*.8,D=mt.fontBoundingBoxDescent||fs*.2,
-        base2=tr.top-hr.top+L+(L-(A+D))/2+A,bTop=Math.min(...on.map(([b])=>b.getBoundingClientRect().top))-hr.top,w=T||P*k;
+        base2=tr.top-hr.top-s0+L+(L-(A+D))/2+A,bTop=Math.min(...on.map(([b])=>b.getBoundingClientRect().top))-hr.top-s0,w=T||P*k;
       ru.style.top=((base2+bTop)/2).toFixed(2)+"px";ru.style.width=w.toFixed(2)+"px";ru.style.marginLeft=dx.toFixed(2)+"px";
       // dashed (8 px dashes with round ends, was 4.5; the gaps stretched evenly, about 4.5 px, so a whole number fit), and
       // always moving like a conveyor belt: the dashes slide slowly to the right, one dash + gap every RULE_MARCH ms
       // (--rp, @keyframes ruleMarch in style.css; still with reduced motion); an inline SVG drawn to the line's exact
       // width, only again when the width changes
-      const wk=w.toFixed(1);if(ru._w!==wk){ru._w=wk;const D=8,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
-        ru.innerHTML=`<svg width="${w}" height="1.5"><line x1=".75" y1=".75" x2="${w-.75}" y2=".75" stroke-dasharray="${D-1.5} ${gv+1.5}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}
+      const esw=window.abSW?window.abSW():1.5,wk=w.toFixed(1)+"/"+esw.toFixed(2);if(ru._w!==wk){ru._w=wk;const D=8,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
+        ru.innerHTML=`<svg width="${w}" height="${esw}" style="top:${(.75-esw/2).toFixed(3)}px"><line x1="${esw/2}" y1="${esw/2}" x2="${w-esw/2}" y2="${esw/2}" stroke-width="${esw.toFixed(2)}" stroke-dasharray="${(D-esw).toFixed(2)} ${gv+esw}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}
       // the outline around the title and the buttons: its sides on grid lines, each axis on its own as evenly around the
       // content as the grid allows (left room = right room as near as possible, top = bottom likewise; the two axes don't
       // have to match), at least BOX_PAD px clear of the title's capitals, the edges of its ink and the bottom of the
       // buttons; drawn dashed and marching like the divider (an inline SVG rounded rect, redrawn when its size changes)
       const bx=document.getElementById("tagBox");if(bx){
-        const capTop=base2-L-(mt.actualBoundingBoxAscent||fs*.7),bBot=Math.max(...on.map(([b])=>b.getBoundingClientRect().bottom))-hr.top,
+        const capTop=base2-L-(mt.actualBoundingBoxAscent||fs*.7),bBot=Math.max(...on.map(([b])=>b.getBoundingClientRect().bottom))-hr.top-s0,
           cx=hr.width/2+dx,half=Math.max(w,P*k)/2,g=GRIDINFO.g,sn=v=>Math.round(v*GRID_DPR())/GRID_DPR();
         // pick the pair of grid lines (o = the grid's offset on that axis) around [a, b] with the most even room, then the snuggest
         const fit=(a,b,o)=>{const j0=Math.floor((a-BOX_PAD-o)/g),j1=Math.ceil((b+BOX_PAD-o)/g);let best=null;
           for(let i=0;i<4;i++)for(let j=0;j<4;j++){const u=o+(j0-i)*g,v=o+(j1+j)*g,s=Math.abs((a-u)-(v-b))+.15*((a-u)+(v-b));if(!best||s<best[2])best=[u,v,s]}
           return [sn(best[0]),sn(best[1])]};
-        const [x0,x1]=fit(cx-half,cx+half,GRIDINFO.ox||0),[y0,y1]=fit(capTop,bBot,GRIDINFO.oy||0),sw=1.5,bw=x1-x0,bh=y1-y0;
+        const [x0,x1]=fit(cx-half,cx+half,GRIDINFO.ox||0),[y0,y1]=fit(capTop,bBot,GRIDINFO.oy||0),sw=window.abSW?window.abSW():1.5,bw=x1-x0,bh=y1-y0;
         Object.assign(bx.style,{left:(x0-sw/2)+"px",top:(y0-sw/2)+"px",width:(bw+sw)+"px",height:(bh+sw)+"px"});
-        const bk=bw.toFixed(1)+"x"+bh.toFixed(1);if(bx._k!==bk){bx._k=bk;const r=12,len=2*(bw-2*r)+2*(bh-2*r)+2*Math.PI*r,D=8,n=Math.max(4,Math.round(len/(D+4.5))),gv=len/n-D;
-          bx.innerHTML=`<svg width="${bw+sw}" height="${bh+sw}"><rect x="${sw/2}" y="${sw/2}" width="${bw}" height="${bh}" rx="${r}" stroke-dasharray="${D-1.5} ${gv+1.5}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}}}};
+        // the title, the divider and the buttons then move together as one piece so there's the same room above and below them
+        // inside the outline (--boxShift, a CSS translate; they leave the grid lines for this, the outline stays on them)
+        const bs=Math.round(((y1-bBot)-(capTop-y0))/2*GRID_DPR())/GRID_DPR();if(Math.abs(bs-s0)>.01)home.style.setProperty("--boxShift",bs+"px");
+        const bk=bw.toFixed(1)+"x"+bh.toFixed(1)+"/"+sw.toFixed(2);if(bx._k!==bk){bx._k=bk;const r=12,len=2*(bw-2*r)+2*(bh-2*r)+2*Math.PI*r,D=8,n=Math.max(4,Math.round(len/(D+4.5))),gv=len/n-D;
+          bx.innerHTML=`<svg width="${bw+sw}" height="${bh+sw}"><rect x="${sw/2}" y="${sw/2}" width="${bw}" height="${bh}" rx="${r}" stroke-width="${sw.toFixed(2)}" stroke-dasharray="${(D-sw).toFixed(2)} ${gv+sw}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}}}};
   const BOX_PAD=16;   // px: the outline's least room around the title and buttons (then out to grid lines, each axis as evenly as it can)
   const RULE_MARCH=1350;   // ms: the divider's dashes move one dash + gap to the left in this time (half a cycle of the falling circles)
   window.tagBtnPlace=place;   // (also run every frame on the end page, script above: the title's size and text settle there)

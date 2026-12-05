@@ -481,7 +481,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #home .about,#home .ab-grid{display:none}
 #home.about-on .about,#home.about-on .ab-grid{display:block}
 #home.about-on #hero,#home.about-on .hero-top,#home.about-on .cap-layer,#home.about-on .tag-head,#home.about-on .tag-count,
-#home.about-on .skip-cta,#home.about-on .tag-cta,#home.about-on .tag-veil{display:none!important}
+#home.about-on .skip-cta,#home.about-on .tag-cta,#home.about-on .tag-veil,#home.about-on .tag-box,#home.about-on .tag-rule{display:none!important}   /* (.tag-box, .tag-rule: the end page's outline and divider, left showing when ABOUT was opened from the end page) */
 #home.about-on #altBar,#home.about-on #altMark,#home.about-on #copyLine,#home.about-on #zoomCta{opacity:1!important;visibility:visible!important}
 #home.about-on #altBar,#home.about-on #altMark,#home.about-on #zoomCta{pointer-events:auto}
 /* the grid: 1 px lines in the canvas grid's color, GRIDINFO's square size (--g, set by script.js), starting at the top-left
@@ -566,7 +566,8 @@ html.home-on body{position:fixed;inset:0;min-height:0}
   #home .ab-author .side-cta{font-size:11px;padding:7px 10px}
   #home .ab-more{display:none}   /* the author line ends at "Oleg Yershov." */
 }
-#home .about{overflow:hidden}   /* the About page doesn't scroll (was overflow-y:auto) */
+#home .about{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none}   /* the About page scrolls on every screen size (it didn't on wider screens, which cut off the bottom of short windows); no visible scrollbar, so the layout doesn't shift */
+#home .about::-webkit-scrollbar{display:none}
 @media (max-width:699.98px){#home .about{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}}   /* under 700 px wide (no grid) the About page scrolls again, inside its own layer */
 /* all three About divider lines (under the title, FOUR PARTS, THE AUTHOR) in the light grey --faint #b3b0aa (--line #9d9b97 was too dark; --brand-grey before that) */
 #home .ab-title::after{background:var(--faint)}
@@ -618,7 +619,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* the end page's title size (--endF; the buttons under it are placed from it): on wide screens it shrinks less as the window
    narrows (20 px + 1.4vw, 28-48 px; was 2.75vw, like the tagline: about 34 px instead of 28 at 1024 px wide); smaller screens unchanged */
 #home{--endF:clamp(20px,2.75vw,48px)}
-#home.free:not(.alt){--endF:48px}   /* wide screens: 48 px at every width (it shrank with the window before) */
+#home.free:not(.alt){--endF:clamp(30px,calc(7.5px + 2.8125vw),48px)}   /* wide screens: 48 px at 1440 px wide and up, shrinking evenly to 30 px at 800 px, where the smaller-screen size takes over at its 30 px cap, so nothing jumps (it was 48 px at every width) */
 #home.free.alt{--endF:clamp(20px,calc((100vw - 48px) / 7.8 * .6),30px)}   /* smaller screens: about 26 px on a phone, at most 30 px (32 px and the full width, ~44 px, were tried); the buttons follow the line */
 #home.free .tag-head.mid{font-size:var(--endF)}
 /* wide screens: the end page's four buttons are scaled down together so the row is exactly as wide as the [DIS]ASSEMBLY line
@@ -670,12 +671,46 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* the end page's divider: an inline SVG dashed line (script.js), its dashes always sliding slowly to the left like a conveyor belt */
 #home.free .tag-rule{background:none}
 #home .tag-rule svg{position:absolute;left:0;top:0;overflow:visible;display:block}
-#home .tag-rule line{stroke:#b3b0aa;stroke-width:1.5;stroke-linecap:round;animation:ruleMarch 1.35s linear infinite}
+#home .tag-rule line{stroke:#b3b0aa;stroke-linecap:round;animation:ruleMarch 1.35s linear infinite}
 @keyframes ruleMarch{from{stroke-dashoffset:var(--rp)}to{stroke-dashoffset:0}}   /* (moving right: the outline's dashes go clockwise) */
 @media (prefers-reduced-motion:reduce){#home .tag-rule line{animation:none}}
 /* the end page's outline: dashed and marching like the divider (an inline SVG rounded rect drawn by script.js, 1.5 px, 8 px dashes with round ends, the divider's grey) */
-#home .tag-box rect{fill:none;stroke:#b3b0aa;stroke-width:1.5;stroke-linecap:round;animation:ruleMarch 1.35s linear infinite}
+#home .tag-box rect{fill:none;stroke:#b3b0aa;stroke-linecap:round;animation:ruleMarch 1.35s linear infinite}
 @media (prefers-reduced-motion:reduce){#home .tag-box rect{animation:none}}
 /* the end page's outline: filled with the page color at 55% (was 70%), so the grid and falling circles behind it show only faintly; under the title and buttons (z-index 1) */
 #home.free .tag-box{z-index:1}
 #home .tag-box rect{fill:rgb(253 252 247 / .55)}
+/* About page lines: dashed and marching right like the end page's divider (drawn by script.js into .ab-rule) */
+#home .ab-title::after{display:none}
+#home .ab-h{box-shadow:none;position:relative}
+#home .ab-rule{position:absolute;left:0;bottom:0;height:1.5px;width:100%;pointer-events:none}
+#home .ab-rule svg{position:absolute;left:0;top:0;overflow:visible;display:block}
+#home .ab-rule line{stroke:var(--faint);stroke-linecap:round;animation:ruleMarch 1.35s linear infinite}
+/* About page: each of the three sections in its own dashed, marching rounded box (drawn by script.js, AB_BOX) */
+#home .ab-boxes{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+#home .ab-boxes svg{position:absolute;overflow:visible;display:block}
+#home .ab-boxes rect{fill:none;stroke:var(--faint);stroke-linecap:round;animation:ruleMarch 1.35s linear infinite}
+@media (max-width:699.98px){#home .ab-main{padding-left:calc(round(clamp(14px,3vw,32px),1px) + 14px);padding-right:calc(round(clamp(14px,3vw,32px),1px) + 14px)}}   /* (no grid: the text 14 px inside its box, the box's sides on the old text edges, lined up with the nav) */
+/* bottom left: the wordmark + copyright, as one block, bottom-aligned with GET THE BOOK (bottom right): the copyright's
+   baseline on the button's bottom edge (the baseline is 2/9 em above the copyright's line box), the wordmark kept the same
+   distance above it as before (was: the pair centered on the button's middle) */
+#home .alt-mark{bottom:calc(round(clamp(14px,3vw,28px),1px) + 8px - var(--botSnap,0px))}
+#home .copy{bottom:calc(round(clamp(14px,3vw,28px),1px) - 2px - var(--botSnap,0px))}
+#home.alt .alt-mark{bottom:calc(round(clamp(14px,3vw,28px),1px) + 8px*var(--ak) - var(--botSnap,0px))}
+#home.alt .copy{bottom:calc(round(clamp(14px,3vw,28px),1px) - 2px*var(--ak) - var(--botSnap,0px))}
+/* the counter under the title (00/04): 14 px at its smallest (as before; reached at 1440 px wide), growing above that as
+   fast as the title does (1.9vw, the same px per px of window), up to 22.64 px where the title stops at 48 px (about 1895 px
+   wide); also in the alternate look (scaling down to 9 px, then growing at 0.354 of the title's rate, were tried) */
+#home .tag-count,#home.alt .tag-count{font-size:clamp(14px,calc(1.9vw - 13.36px),22.64px)}
+/* the three About boxes are filled with the page color at 55%, like the end page's outline (.tag-box), so the grid behind
+   them shows only faintly; behind the text (z-index -1 inside .ab-main, which gets its own stacking layer) */
+#home .ab-main{position:relative;z-index:0}
+#home .ab-boxes{z-index:-1}
+#home .ab-boxes rect{fill:rgb(253 252 247 / .55)}
+/* About page: nav pieces that weren't on screen yet fade in with the page's text (same timing as .about.rev); a filter,
+   since their opacity is forced to 1 with !important there, which an animation can't override */
+#home .ab-fadein{animation:abNavIn .9s cubic-bezier(.45,0,.35,1) .25s both}
+@keyframes abNavIn{from{filter:opacity(0)}to{filter:opacity(1)}}
+/* the end page: the title, the divider and the buttons moved together inside the dashed outline so the room above and
+   below them is the same (--boxShift, set by script.js; the outline stays on the grid lines) */
+#home.free .tag-head.mid,#home.free .tag-rule,#tagCta,#tagHome,#tagPortfolio,#tagAbout{translate:0 var(--boxShift,0px)}
