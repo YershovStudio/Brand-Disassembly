@@ -68,12 +68,12 @@ const NARROW_W = 1024;   // below this window width: chapter names go onto the p
                          // framed logo button at the top left that drops the menu down, REPLAY hides while the menu is open
 const GRID = 24, OVERLAY = `(max-width:${NARROW_W - .02}px)`, PHONE = "(max-width:600px)";   // grid square target; breakpoints
 const isNarrow = () => matchMedia(OVERLAY).matches;   // the ONE test for all of the below-1000 changes, so they switch together
-const GRIDINFO = { g: 24, n: 1, oy: 0 };   // square size, columns across, vertical offset of the rows
+const GRIDINFO = { g: 24, n: 1, oy: 0, ox: 0 };   // square size, columns across, vertical offset of the rows, horizontal offset of the columns (the home grid: a line down the middle of the screen)
 let gridTarget = GRID;   // the square size aimed for: GRID, except in the alternate look (smaller screens), where it shrinks with the window's width (set in frame(), GRID_ALT)
 const GRID_ALT_MIN = 12;   // px: the smallest grid square in the alternate look
 const ALT_W = 800;   // px: below this window width the home page uses the alternate look (names on the pieces, no lines or boxes)
 const GRID_DPR = () => Math.min(2, window.devicePixelRatio || 1);          // same resolution cap as the canvas
-const gridLine = i => Math.round(i * GRIDINFO.g * GRID_DPR()) / GRID_DPR(); // x (css px) of vertical grid line i
+const gridLine = i => Math.round(((GRIDINFO.ox || 0) + i * GRIDINFO.g) * GRID_DPR()) / GRID_DPR(); // x (css px) of vertical grid line i
 const gridRow  = j => Math.round((GRIDINFO.oy + j * GRIDINFO.g) * GRID_DPR()) / GRID_DPR(); // y of horizontal line j
 
 /* ─────────────── the mini logo ─────────────── */
@@ -889,9 +889,9 @@ const Hero = (()=>{
     if(gRev>0&&GRIDINFO.g>=4&&(!cam||GRIDINFO.g*cam.Z>=4)){   // (guard: a bad square size would never finish drawing)
       ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=GRID_COLOR;ctx.globalAlpha=1;const lw=Math.max(1,Math.round(dpr)),g=GRIDINFO.g;
       // (the last line falls exactly on the right edge of the screen: pull it 1 px in so it's visible and closes the last square)
-      if(!cam){for(let i=0;gridLine(i)<=W;i++)ctx.fillRect(Math.min(Math.round(gridLine(i)*dpr),cv.width-lw),0,lw,cv.height);
+      if(!cam){for(let i=-Math.ceil((GRIDINFO.ox||0)/g);gridLine(i)<=W;i++)if(gridLine(i)>=0)ctx.fillRect(Math.min(Math.round(gridLine(i)*dpr),cv.width-lw),0,lw,cv.height);
                for(let j=-Math.ceil(GRIDINFO.oy/g);gridRow(j)<=Hh;j++)ctx.fillRect(0,Math.round(gridRow(j)*dpr),cv.width,lw)}
-      else{const gz=g*cam.Z,ox=cam.C[0]-cam.Z*cam.F[0],oy=cam.C[1]+cam.Z*(GRIDINFO.oy-cam.F[1]);
+      else{const gz=g*cam.Z,ox=cam.C[0]+cam.Z*((GRIDINFO.ox||0)-cam.F[0]),oy=cam.C[1]+cam.Z*(GRIDINFO.oy-cam.F[1]);
         for(let i=Math.floor(-ox/gz);ox+i*gz<=W;i++)ctx.fillRect(Math.round((ox+i*gz)*dpr),0,lw,cv.height);
         for(let j=Math.floor(-oy/gz);oy+j*gz<=Hh;j++)ctx.fillRect(0,Math.round((oy+j*gz)*dpr),cv.width,lw)}
       // fade the grid out gradually toward the corners (only the grid is on the canvas at this point, so only it fades)
@@ -1758,32 +1758,47 @@ function fitSidebar0(){
 // since the real one moves to the middle of the screen on the end page and is hidden on the About page. The About page
 // keeps the old grid (ABGRID: about 24 px squares, a whole number across), which its layout is built on.
 const ABGRID = { g: 24, n: 1, oy: 0 };
-let tagProbe = null, tagGridLast = null;
+// squares per line of the title: GRID_SUB on wider screens, GRID_SUB_ALT on smaller ones (below ALT_W, the alternate look);
+// the title still sits on the grid (every GRID_SUB-th line). Both 2 now: about 21 px squares on a 1440 px screen, at most
+// about 25 px (the title stops growing at 48 px), 11.5 px at 800 px, 10.5 px on phones (GRID_SUB was 1: 42 px at 1440)
+const GRID_SUB = 2, GRID_SUB_ALT = 2;
+const gridSub = W => W < ALT_W ? GRID_SUB_ALT : GRID_SUB;
+let tagProbe = null, tagLH = 0;   // (tagLH: the title's last measured line height)
 function fitSidebar(){
-  fitSidebar0(); Object.assign(ABGRID, GRIDINFO);
-  const home = document.getElementById("home"), W = home.clientWidth;
+  GRIDINFO.ox = 0; fitSidebar0(); Object.assign(ABGRID, GRIDINFO);
+  const home = document.getElementById("home"), W = home.clientWidth, Hh = home.clientHeight;
   if (!tagProbe){ tagProbe = document.createElement("p"); tagProbe.className = "tag-head"; tagProbe.id = "tagProbe"; tagProbe.setAttribute("aria-hidden", "true"); tagProbe.style.visibility = "hidden"; tagProbe.style.pointerEvents = "none";
     tagProbe.innerHTML = 'F<span style="display:inline-block;width:0;height:0"></span>'; home.appendChild(tagProbe); }
-  const r = tagProbe.getBoundingClientRect(), hr = home.getBoundingClientRect();
-  if (r.height > 0 && W > 0){ const cs = getComputedStyle(tagProbe); let lh = cs.lineHeight.endsWith("px") ? parseFloat(cs.lineHeight) : parseFloat(cs.fontSize) * 1.05,
-      base = tagProbe.firstElementChild.getBoundingClientRect().bottom - hr.top;   // (let: see the nav snap below)   // (an empty inline-block sits on the baseline)
-    // the top-left nav's bottom outline on a grid line too: the gap between it and the title is rounded to whole squares
-    // (--tagSnap nudges the title, and with it the counter, up or down by up to half a square; at least one square apart)
-    const bar = document.getElementById("altBar"), br = bar && bar.offsetParent ? bar.getBoundingClientRect() : null;
-    if (br && br.height > 0 && lh >= 4){ const snap0 = parseFloat(home.style.getPropertyValue("--tagSnap")) || 0, b0 = base - snap0,
-        navB = br.bottom - hr.top - .675 * br.height / bar.offsetHeight, d = b0 - navB, snap = Math.max(lh, Math.round(d / lh) * lh) - d;
-      home.style.setProperty("--tagSnap", snap.toFixed(2) + "px"); base = b0 + snap; }
-    if (lh >= 4) tagGridLast = { g: lh, oy: ((base % lh) + lh) % lh }; }
-  if (tagGridLast && W > 0){ GRIDINFO.g = tagGridLast.g; GRIDINFO.n = W / tagGridLast.g; GRIDINFO.oy = Math.round(tagGridLast.oy * GRID_DPR()) / GRID_DPR(); }
-  // the bottom corners on the grid too: GET THE BOOK's bottom outline moves to the nearest grid line (never closer than
-  // 10 px to the bottom edge), and the wordmark, copyright, SKIP TO END and the bottom feather move with it (--botSnap)
+  const r = tagProbe.getBoundingClientRect(), hr = home.getBoundingClientRect(), cs = getComputedStyle(tagProbe);
+  if (r.height > 0){ const lh = cs.lineHeight.endsWith("px") ? parseFloat(cs.lineHeight) : parseFloat(cs.fontSize) * 1.05; if (lh >= 4) tagLH = lh; }
+  if (!tagLH || W <= 0 || Hh <= 0) return;
+  // the grid: square size from the title's line height, centered on the screen both ways (a line down the middle and a
+  // line across the middle, the same leftover at opposite edges)
+  const g = tagLH / gridSub(W);
+  GRIDINFO.g = g; GRIDINFO.n = W / g; GRIDINFO.ox = ((W / 2) % g + g) % g;
+  GRIDINFO.oy = Math.round((((Hh / 2) % g + g) % g) * GRID_DPR()) / GRID_DPR();
+  const px = n => parseFloat(home.style.getPropertyValue(n)) || 0, rnd = v => Math.round(v * GRID_DPR()) / GRID_DPR(),
+    near = y => GRIDINFO.oy + Math.round((y - GRIDINFO.oy) / g) * g;   // the nearest grid row to y
+  // the elements snap to the nearest grid line (each measured where it would be without its snap):
+  // the top-left nav: its bottom outline (its top kept at least 6 px from the screen's top edge) (--navSnap)
+  const bar = document.getElementById("altBar"), br = bar && bar.offsetParent ? bar.getBoundingClientRect() : null; let navB = null;
+  if (br && br.height > 0){ const s0 = px("--navSnap"), k = br.height / (bar.offsetHeight || br.height),
+      top0 = br.top - hr.top - s0, b0 = br.bottom - hr.top - .675 * k - s0;
+    let y = near(b0); while (y - (b0 - top0) < 6) y += g;
+    home.style.setProperty("--navSnap", (rnd(y) - b0).toFixed(2) + "px"); navB = rnd(y); }
+  // the title: the bottom of each line's capitals (its baseline; its capitals at least 8 px under the nav) (--tagSnap; the counter follows it)
+  if (r.height > 0){ const s0 = px("--tagSnap"), b0 = tagProbe.firstElementChild.getBoundingClientRect().bottom - hr.top - s0,   // (an empty inline-block sits on the baseline)
+      capH = parseFloat(cs.fontSize) * .7;
+    let y = near(b0); if (navB != null) while (y - capH - navB < 8) y += g;
+    home.style.setProperty("--tagSnap", (rnd(y) - b0).toFixed(2) + "px"); }
+  // GET THE BOOK: its bottom outline (never closer than 10 px to the bottom edge); the wordmark, copyright, SKIP TO END
+  // and the bottom feather move with it (--botSnap)
   const cta = document.getElementById("zoomCta");
-  if (tagGridLast && cta && cta.offsetParent){ const cr = cta.getBoundingClientRect(), hr2 = home.getBoundingClientRect(), Hh = home.clientHeight;
-    if (cr.height > 0){ const g = GRIDINFO.g, oy = GRIDINFO.oy, snap0 = parseFloat(home.style.getPropertyValue("--botSnap")) || 0,
-        sw = 1.35 * (home.classList.contains("alt") ? (parseFloat(home.style.getPropertyValue("--ak")) || 1) : 1),
-        b0 = cr.bottom - hr2.top - sw / 2 - snap0;
-      let j = Math.round((b0 - oy) / g); while (j > 0 && Hh - (oy + j * g + sw / 2) < 10) j--;
-      home.style.setProperty("--botSnap", (gridRow(j) - b0).toFixed(2) + "px"); } }
+  if (cta && cta.offsetParent){ const cr = cta.getBoundingClientRect();
+    if (cr.height > 0){ const s0 = px("--botSnap"), sw = 1.35 * (home.classList.contains("alt") ? (px("--ak") || 1) : 1),
+        b0 = cr.bottom - hr.top - sw / 2 - s0;
+      let y = near(b0); while (y > 0 && Hh - (y + sw / 2) < 10) y -= g;
+      home.style.setProperty("--botSnap", (rnd(y) - b0).toFixed(2) + "px"); } }
 }
 if (document.fonts){ document.fonts.ready.then(fitSidebar); document.fonts.addEventListener("loadingdone", fitSidebar); }
 // the panel's outline: one path along its top, right and bottom edges, drawn just inside the panel (so it touches the grid
