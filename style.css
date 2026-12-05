@@ -567,6 +567,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
   #home .ab-more{display:none}   /* the author line ends at "Oleg Yershov." */
 }
 #home .about{overflow:hidden}   /* the About page doesn't scroll (was overflow-y:auto) */
+@media (max-width:699.98px){#home .about{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}}   /* under 700 px wide (no grid) the About page scrolls again, inside its own layer */
 /* all three About divider lines (under the title, FOUR PARTS, THE AUTHOR) in the light grey --faint #b3b0aa (--line #9d9b97 was too dark; --brand-grey before that) */
 #home .ab-title::after{background:var(--faint)}
 #home .ab-h{box-shadow:inset 0 -1.5px 0 var(--faint)}
@@ -613,7 +614,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #tagPortfolio{transform:translateX(var(--taP,-50%))}   /* the end page's PORTFOLIO, third of the four */
 #home.alt #tagAbout,#home.alt #tagPortfolio{display:none!important}   /* smaller screens: the end page shows only HOME and GET THE BOOK */
 /* wide screens: no top-left nav on the end page (its buttons are under the title there); #home.free is set by script.js */
-#home.free:not(.alt) .alt-bar{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#home.free:not(.alt):not(.about-on) .alt-bar{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 /* the end page's title size (--endF; the buttons under it are placed from it): on wide screens it shrinks less as the window
    narrows (20 px + 1.4vw, 28-48 px; was 2.75vw, like the tagline: about 34 px instead of 28 at 1024 px wide); smaller screens unchanged */
 #home{--endF:clamp(20px,2.75vw,48px)}
@@ -631,3 +632,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* the lead paragraph at the same size as the author text (14 px; 13 px under 700 px wide), was 16 px */
 #home .about .ab-lead{font-size:14px}
 @media (max-width:699.98px){#home .about .ab-lead{font-size:13px}}
+/* the About page under 700 px wide (it scrolls there): the bottom feather is back, so the text fades out behind the wordmark and copyright */
+@media (max-width:699.98px){#home.about-on .bottom-fade{display:block;opacity:1!important;visibility:visible!important}}
+/* the About page under 700 px wide: the column spans the screen, its text lined up with the top-left nav's left edge (and the same distance from the right) */
+@media (max-width:699.98px){#home .ab-main{max-width:none;margin-left:0;margin-right:0;padding-left:round(clamp(14px,3vw,32px),1px);padding-right:round(clamp(14px,3vw,32px),1px)}}
