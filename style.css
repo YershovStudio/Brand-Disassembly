@@ -694,10 +694,10 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* bottom left: the wordmark + copyright, as one block, bottom-aligned with GET THE BOOK (bottom right): the copyright's
    baseline on the button's bottom edge (the baseline is 2/9 em above the copyright's line box), the wordmark kept the same
    distance above it as before (was: the pair centered on the button's middle) */
-#home .alt-mark{bottom:calc(round(clamp(14px,3vw,28px),1px) + 8px - var(--botSnap,0px))}
-#home .copy{bottom:calc(round(clamp(14px,3vw,28px),1px) - 2px - var(--botSnap,0px))}
-#home.alt .alt-mark{bottom:calc(round(clamp(14px,3vw,28px),1px) + 8px*var(--ak) - var(--botSnap,0px))}
-#home.alt .copy{bottom:calc(round(clamp(14px,3vw,28px),1px) - 2px*var(--ak) - var(--botSnap,0px))}
+#home .alt-mark{bottom:calc(round(clamp(14px,3vw,28px),1px) + 14.15px - var(--botSnap,0px))}   /* (wordmark + copyright centered as a pair on GET THE BOOK's middle: the wordmark's capitals to the copyright's baseline; was bottom-aligned) */
+#home .copy{bottom:calc(round(clamp(14px,3vw,28px),1px) + 4.15px - var(--botSnap,0px))}
+#home.alt .alt-mark{bottom:calc(round(clamp(14px,3vw,28px),1px) + 14.15px*var(--ak) - var(--botSnap,0px))}
+#home.alt .copy{bottom:calc(round(clamp(14px,3vw,28px),1px) + 4.15px*var(--ak) - var(--botSnap,0px))}
 /* the counter under the title (00/04): 14 px at its smallest (as before; reached at 1440 px wide), growing above that as
    fast as the title does (1.9vw, the same px per px of window), up to 22.64 px where the title stops at 48 px (about 1895 px
    wide); also in the alternate look (scaling down to 9 px, then growing at 0.354 of the title's rate, were tried) */
