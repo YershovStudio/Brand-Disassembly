@@ -510,6 +510,7 @@ const Hero = (()=>{
   // let go of it; the last two at the last stage), not while it's still floating down joined to them (it used to start for all at once)
   function dropSway(p,t){const b=T.expl+T.split+T.stage(p.order)+T.dropD,a=Math.max(T.expl+T.split+T.stage(Math.min(p.order+1,3)),b-SWAY_LEAD),f=clamp((t-a)/(b-a+(rewind&&!rewind.v0?0:SWAY_TAIL)));   // (the sway runs from SWAY_LEAD before the landing to SWAY_TAIL after it)   // (rewinding from rest: no tail past the landing, so a piece doesn't sway before it lifts; the sway swells as it rises)
     if(f<=0||f>=1)return {x:0,y:0,r:0};
+    if(rewind&&flyOut)return {x:0,y:0,r:0};   // the game's own replay (after the 4th chapter, or SKIP TO END): the pieces rise straight up, no sway
     // (how strong it is follows the piece's place in its fall; its side-to-side rhythm runs on real time (swayClk), so it
     // keeps going forward instead of playing backwards during a rewind)
     const fs=Math.min(p.order+1,3),sep=Math.abs(T.Z[fs]-T.Z[fs-1])*splitDown(prog(t,T.expl+T.split+T.stage(fs),T.dropD)),   // how far it has come apart from the piece it split from
@@ -605,6 +606,9 @@ const Hero = (()=>{
   LOOP_GAP=0,LOOP_BACK=700;   // LOOP_BACK: on a reset, the pieces gather back into the circle over this long
   const LOOP_P=3*LOOP_STAG+LOOP_HOLD+LOOP_OUT+LOOP_IN+LOOP_GAP;   // one round
   let loopClk=0;   // ms of the background loop played (paused while a piece is open, during a reset and with reduced motion)
+  let bgColMin=-3;   // the leftmost column of circles on screen (half cells from the middle; set while the pattern draws)
+  const BG_LAND=.75;   // the title's rescramble ends this far into the leftmost column's last drop (its soft landing looks settled before the drop's actual end)
+  window.bgLoop=()=>({clk:loopClk,P:BG_HOLD+3*BG_STAG+BG_DROP,hold:BG_HOLD,dur:-bgColMin*BG_WAVE_X+3*BG_STAG+BG_DROP*BG_LAND});   // dur: from the middle column's drop starting to the leftmost column's last piece landing (the wave reaches the left side last)   // (the end page's title rescrambles in step with it: tagIn, end of file)
   const fallOut=u=>1-floatDown(1-u);
   // where a piece is in the loop: order (0 = top piece), clk (ms of the loop), dzIn / dzOut (how far above / below it starts
   // and ends, units), sd (a seed, so each circle sways on its own rhythm)
@@ -679,6 +683,8 @@ const Hero = (()=>{
     this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};   // older browsers
   const SIDE_GAP=3,OPTICAL=.5;   // OPTICAL: 0 = the group centered in the window, 1 = centered in the space beside the menu   // wide screens: grid squares between the menu panel and the tower
   const GRID_FADE=.55;   // the grid is full strength out to this fraction of the way to the corners, then fades to nothing
+  const GRID_FADE_FREE=[.25,.8];   // the end page: a stronger, wider fade: full strength only out to 25% of the way to the corners, gone at 80%
+  const FADE_X_FREE=.75;   // the end page: the fade is an ellipse, reaching 1/0.75 = 1.33x as far left and right as up and down (grid and falling circles)
   let fromCircle=false;   // true when the home page was reached from another page (no fly-in, circle already closed)
   let hov=null;
   const inPoly=([x,y],P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
@@ -896,8 +902,10 @@ const Hero = (()=>{
         for(let j=Math.floor(-oy/gz);oy+j*gz<=Hh;j++)ctx.fillRect(0,Math.round((oy+j*gz)*dpr),cv.width,lw)}
       // fade the grid out gradually toward the corners (only the grid is on the canvas at this point, so only it fades)
       const R0=Math.hypot(cv.width,cv.height)/2,fade=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,R0);
-      fade.addColorStop(0,"#000");fade.addColorStop(GRID_FADE*gRev,"#000");fade.addColorStop(Math.max(GRID_FADE*gRev+.001,gRev),"rgba(0,0,0,0)");
-      ctx.globalCompositeOperation="destination-in";ctx.fillStyle=fade;ctx.fillRect(0,0,cv.width,cv.height);ctx.globalCompositeOperation="source-over"}
+      const fA=freeLay?GRID_FADE_FREE[0]:GRID_FADE,fB=freeLay?GRID_FADE_FREE[1]:1;
+      fade.addColorStop(0,"#000");fade.addColorStop(fA*gRev,"#000");fade.addColorStop(Math.max(fA*gRev+.001,fB*gRev),"rgba(0,0,0,0)");
+      if(freeLay){const sx=1/FADE_X_FREE;ctx.setTransform(sx,0,0,1,cv.width/2*(1-sx),0)}   // (the end page: stretched sideways into an ellipse)
+      ctx.globalCompositeOperation="destination-in";ctx.fillStyle=fade;ctx.fillRect(-cv.width,0,3*cv.width,cv.height);ctx.globalCompositeOperation="source-over";ctx.setTransform(1,0,0,1,0,0)}
 
 
     // the game done: the faint background pattern (BG_*), behind the tower: a conveyor. Each column of circles (every other
@@ -909,15 +917,19 @@ const Hero = (()=>{
     // go behind it and the tabs fit
     if(freeLay&&(bgOn(t)||rewind)){const cT=cTf,sT=sTf,cP=cPf,sP=sPf;   // (its own fixed isometric view: the main circle stays flat on this screen)
       const gA=(rewind?1-eIO(clamp((now-rewind.at)/RW_OUT)):1),BG="#fdfcf7",k=loopK();
-      const C=Math.max(2,Math.round(W/BG_CELL)),cw=W/C,ch=cw*BG_ROW,rows=Math.ceil(Hh/ch)+1,oy=(Hh-rows*ch)/2,Z=cam?cam.Z:1;
+      // (on the grid: a cell is a whole even number of grid squares wide, so half cells and rows (half a cell) are whole squares; a
+      //  circle sits in the middle of the screen, where the grid's center lines cross, and every circle is centered on a grid crossing)
+      const gq=GRIDINFO.g||24,cw=Math.max(2,Math.round(BG_CELL/(2*gq)))*2*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,Z=cam?cam.Z:1;
       const g=BG_SIZE*cw/(2*R)*Z,dz=2*ch*Z/(g*sT),N=Math.max(1,Math.min(5,Math.ceil(g*H*sT*dpr))),P=BG_HOLD+3*BG_STAG+BG_DROP;
+      const bR=Math.hypot(W,Hh)/2,bgFade=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,y-Hh/2)/bR;return eIO(clamp((GRID_FADE_FREE[1]-d)/(GRID_FADE_FREE[1]-GRID_FADE_FREE[0])))};   // full strength near the middle, gone toward the corners
+      {const rr=BG_SIZE*cw/2;let c=0;while(c>-40){const x=W/2+(c-1)*cw/2+rr;if(x<=0||bgFade(x,Hh/2)<=.02)break;c--}bgColMin=c}   // (the leftmost column that still shows: on screen and not faded out, counting the circle's width; the title's rescramble ends as its drop ends)
       if(gA>0){ctx.lineWidth=Math.max(.6,lw*.6)*dpr;ctx.lineJoin="round";ctx.globalAlpha=1;const L=[];
-        for(let row=-2;row<rows;row++)for(let c=-1;c<=C;c++){
-          const col=2*c+(((row%2)+2)%2),[X,Y]=camPt([(col/2+.5)*cw,oy+(row+.5)*ch]);   // col: the column in half cells (its conveyor)
+        for(let row=-RN;row<=RN;row++)for(let c=-CN;c<=CN;c++){
+          const col=2*c+(((row%2)+2)%2),[X,Y]=camPt([W/2+col/2*cw,Hh/2+row*ch]);   // col: the column in half cells (its conveyor)
           if(X<-cw*Z||X>W+cw*Z||Y<-3*ch*Z||Y>Hh+ch*Z)continue;
           const tau=(((loopClk+col*BG_WAVE_X)%P)+P)%P,perm=BG_PERMS[((col%4)+4)%4];
           pieces.forEach(p=>{const b=3-p.order,u=reduce?0:clamp((tau-BG_HOLD-b*BG_STAG)/BG_DROP),z=-dz*splitDown(u)*k;   // b: 0 = the bottom piece, lets go first
-            const cc=pieces[perm[p.k]],a=BG_A*gA,dep=sP*p.dir[0]+cP*p.dir[1];
+            const cc=pieces[perm[p.k]],a=BG_A*gA*bgFade(X,Y-g*sT*z),dep=sP*p.dir[0]+cP*p.dir[1];if(a<=.001)return;   // (fading toward the corners like the grid, GRID_FADE_FREE, by where the piece is)
             const pl=h=>[g*cP*dpr,g*cT*sP*dpr,-g*sP*dpr,g*cT*cP*dpr,X*dpr,(Y-g*sT*h)*dpr];
             const shape=h=>{ctx.setTransform(...pl(h));ctx.rotate(p.k*Math.PI/2);trace()};
             const fill=mix(cc.fill,BG,1-a),side=mix(cc.side,BG,1-a),line=mix(cc.stroke,BG,1-a);
@@ -1273,7 +1285,9 @@ const Hero = (()=>{
   const tagAbout=document.getElementById("tagAbout");   // the game-done page: ABOUT, left of that GET THE BOOK
   const tagHome=document.getElementById("tagHome");   // and HOME, first of the three
   const tagPortfolio=document.getElementById("tagPortfolio");   // and PORTFOLIO, after ABOUT
-  const tagCountEl=document.getElementById("tagCount");const COUNT_GAP=1;let inkL=null;   // the game's counter under the tagline (01/04 ... 04/04)   // GET THE BOOK under the tagline, once the game is done
+  const tagRule=document.getElementById("tagRule");   // and the divider between the title and the buttons
+  const tagBox=document.getElementById("tagBox");   // and the outline around the title and buttons
+  const tagCountEl=document.getElementById("tagCount");const COUNT_GAP=1,COUNT_DOWN=1;let inkL=null;   // (COUNT_DOWN: grid lines further down than the first one that clears the tagline)   // the game's counter under the tagline (01/04 ... 04/04)   // GET THE BOOK under the tagline, once the game is done
   const RESTART_OUT=450;   // ms: the home page fades out before the title sequence starts again (restart())
   const replayBtn=document.getElementById("replay"),cornerEl=document.getElementById("corner"),topLogoEl=document.getElementById("topLogo"),burgerEl=document.getElementById("burger"),homeEl=document.getElementById("home");
   function show(intro){
@@ -1378,7 +1392,7 @@ const Hero = (()=>{
         const cfs=parseFloat(getComputedStyle(tagCountEl).fontSize),m=inkL||(inkL=document.createElement("canvas").getContext("2d"));m.font=`400 ${cfs}px "Proto Mono"`;
         const mt=m.measureText("0"),A=mt.fontBoundingBoxAscent||cfs*.8,D=mt.fontBoundingBoxDescent||cfs*.2,bOff=(cfs-(A+D))/2+A,capH=mt.actualBoundingBoxAscent||cfs*.7;   // (line height 1: the baseline sits bOff below its top)
         const g=GRIDINFO.g,j=Math.ceil((tagHeadEl.offsetTop+tagHeadEl.offsetHeight+COUNT_GAP*capH-GRIDINFO.oy)/g);
-        tagCountEl.style.top=(gridRow(j)-bOff).toFixed(2)+"px"}
+        tagCountEl.style.top=(gridRow(j+COUNT_DOWN)-bOff).toFixed(2)+"px"}
         // line its first digit's ink up with the tagline's first letter (the same left edge, but the big letters' side bearing is wider)
         const hs=parseFloat(getComputedStyle(tagHeadEl).fontSize),cs=parseFloat(getComputedStyle(tagCountEl).fontSize),c0=(tagHeadEl.textContent.trim()[0]||"F"),key=hs+"|"+cs+"|"+c0+"|"+(document.fonts?document.fonts.status:"");
         if(tagCountEl._k!==key){tagCountEl._k=key;const m=inkL||(inkL=document.createElement("canvas").getContext("2d")),bear=(ch,s)=>{m.font=`400 ${s}px "Proto Mono"`;return -m.measureText(ch).actualBoundingBoxLeft};
@@ -1386,9 +1400,10 @@ const Hero = (()=>{
     if(tagCta){const off=!freeLay||t<navAt;tagCta.classList.toggle("gone",off);tagCta.style.opacity=navOut?1-navOut:"";tagCta.style.transition=navOut?"none":"";
       if(!off&&freeLay&&!rewind&&!reduce&&t<freeT0()+GRID_IN){const b=tagCta.getBoundingClientRect(),d=Math.hypot(b.left+b.width/2-innerWidth/2,b.top+b.height/2-innerHeight/2)/(Math.hypot(innerWidth,innerHeight)/2);tagCta.style.opacity=clamp((eReveal(prog(t,freeT0(),GRID_IN))*(1+REV_EDGE)-d)/REV_EDGE);tagCta.style.transition="none"}   // (shows with the rest of the page, from the middle out)   // (fades with the tagline on a click)
       }   // (its place is set in style.css: 16 px under the title, centered)
-    homeEl.classList.toggle("free",!!freeLay);   // (the end page: wide screens hide the top-left nav, style.css)
+    if(homeEl.classList.contains("free")!==!!freeLay){homeEl.classList.toggle("free",!!freeLay);fitSidebar()}   // (re-fit: the end page's title snaps to the grid)
+    //     homeEl.classList.toggle("free",!!freeLay);   // (the end page: wide screens hide the top-left nav, style.css)
     if(freeLay&&window.tagBtnPlace)window.tagBtnPlace();
-    for(const b of [tagAbout,tagHome,tagPortfolio])if(b){b.classList.toggle("gone",tagCta.classList.contains("gone"));b.style.opacity=tagCta.style.opacity;b.style.transition=tagCta.style.transition}   // HOME and ABOUT, left of it: come, go and fade in with it
+    for(const b of [tagAbout,tagHome,tagPortfolio,tagRule,tagBox])if(b){b.classList.toggle("gone",tagCta.classList.contains("gone"));b.style.opacity=tagCta.style.opacity;b.style.transition=tagCta.style.transition}   // HOME and ABOUT, left of it: come, go and fade in with it
     if(skipEl){const off=!GAME||gameFree||gameEnding||t<navAt||!!rewind;skipEl.classList.toggle("gone",off);skipEl.style.opacity=navOut?1-navOut:"";   // SKIP TO END: only while the game is being played; fades with the nav on a click
       if(!off&&zoomCta)skipEl.style.right=(homeEl.clientWidth-zoomCta.offsetLeft+14)+"px"}   // (14 px left of GET THE BOOK)
     // the game-done page shows from the middle out (like its pattern and the grid): the nav's corner pieces fade in as the
@@ -1763,7 +1778,7 @@ const ABGRID = { g: 24, n: 1, oy: 0 };
 // about 25 px (the title stops growing at 48 px), 11.5 px at 800 px, 10.5 px on phones (GRID_SUB was 1: 42 px at 1440)
 const GRID_SUB = 2, GRID_SUB_ALT = 2;
 const gridSub = W => W < ALT_W ? GRID_SUB_ALT : GRID_SUB;
-let tagProbe = null, tagLH = 0;   // (tagLH: the title's last measured line height)
+let tagProbe = null, midProbe = null, midCv = null, tagLH = 0;   // (tagLH: the title's last measured line height)
 function fitSidebar(){
   GRIDINFO.ox = 0; fitSidebar0(); Object.assign(ABGRID, GRIDINFO);
   const home = document.getElementById("home"), W = home.clientWidth, Hh = home.clientHeight;
@@ -1786,19 +1801,37 @@ function fitSidebar(){
       top0 = br.top - hr.top - s0, b0 = br.bottom - hr.top - .675 * k - s0;
     let y = near(b0); while (y - (b0 - top0) < 6) y += g;
     home.style.setProperty("--navSnap", (rnd(y) - b0).toFixed(2) + "px"); navB = rnd(y); }
-  // the title: the bottom of each line's capitals (its baseline; its capitals at least 8 px under the nav) (--tagSnap; the counter follows it)
+  // the title: the bottom of each line's capitals (its baseline; its capitals at least the --tagGap distance under the nav) (--tagSnap; the counter follows it)
   if (r.height > 0){ const s0 = px("--tagSnap"), b0 = tagProbe.firstElementChild.getBoundingClientRect().bottom - hr.top - s0,   // (an empty inline-block sits on the baseline)
       capH = parseFloat(cs.fontSize) * .7;
-    let y = near(b0); if (navB != null) while (y - capH - navB < 8) y += g;
+    let y = near(b0); const minGap = Math.min(32, Math.max(16, 8 + .017 * innerWidth));   // (never closer to the nav than the --tagGap it was given, style.css)
+    if (navB != null) while (y - capH - navB < minGap) y += g;
     home.style.setProperty("--tagSnap", (rnd(y) - b0).toFixed(2) + "px"); }
-  // GET THE BOOK: its bottom outline (never closer than 10 px to the bottom edge); the wordmark, copyright, SKIP TO END
-  // and the bottom feather move with it (--botSnap)
-  const cta = document.getElementById("zoomCta");
-  if (cta && cta.offsetParent){ const cr = cta.getBoundingClientRect();
-    if (cr.height > 0){ const s0 = px("--botSnap"), sw = 1.35 * (home.classList.contains("alt") ? (px("--ak") || 1) : 1),
-        b0 = cr.bottom - hr.top - sw / 2 - s0;
-      let y = near(b0); while (y > 0 && Hh - (y + sw / 2) < 10) y -= g;
-      home.style.setProperty("--botSnap", (rnd(y) - b0).toFixed(2) + "px"); } }
+  // GET THE BOOK (bottom right): its bottom outline (never closer than 10 px to the bottom edge); the wordmark, copyright,
+  // SKIP TO END and the bottom feather move with it (--botSnap). Worked out from its CSS spot (the corner distance), not
+  // measured, so it still works on the end page, where it's hidden
+  { const ak = home.classList.contains("alt") ? (px("--ak") || 1) : 1, sw = 1.35 * ak,
+      b0 = Hh - Math.round(Math.min(28, Math.max(14, .03 * innerWidth))) - sw / 2;
+    let y = near(b0); while (y > 0 && Hh - (y + sw / 2) < 10) y -= g;
+    home.style.setProperty("--botSnap", (rnd(y) - b0).toFixed(2) + "px"); }
+  // the end page (#home.free): the title in the middle, BRAND / [DIS]ASSEMBLY: its line spacing a whole number of squares
+  // (--midLH) and the middle of its capitals on the nearest grid line, centered in 2 squares (--midSnap); the buttons under it move with it, and
+  // then a little more so their middle is on the nearest grid line (--btnSnap; they're filled with the page color, style.css)
+  if (home.classList.contains("free")){
+    if (!midProbe){ midProbe = document.createElement("p"); midProbe.className = "tag-head mid"; midProbe.setAttribute("aria-hidden", "true");
+      midProbe.style.visibility = "hidden"; midProbe.style.pointerEvents = "none";
+      midProbe.innerHTML = 'B<span style="display:inline-block;width:0;height:0"></span><br>B'; home.appendChild(midProbe); }
+    const fs = parseFloat(getComputedStyle(midProbe).fontSize);
+    if (fs > 0){ home.style.setProperty("--midLH", (Math.max(1, Math.round(fs * 1.05 / g)) * g).toFixed(3) + "px");
+      const m0 = px("--midSnap"), b0 = midProbe.firstElementChild.getBoundingClientRect().bottom - hr.top - m0,
+        mc = (midCv || (midCv = document.createElement("canvas").getContext("2d")));
+      mc.font = `400 ${fs}px "Proto Mono"`; const capH = mc.measureText("B").actualBoundingBoxAscent || fs * .7,
+        c = b0 - capH / 2, ms = rnd(near(c)) - c;   // (the capitals' middle on a grid line: each line centered in a block of 2 squares; its line spacing is whole squares, so both lines are)
+      home.style.setProperty("--midSnap", ms.toFixed(2) + "px");
+      const bt = document.getElementById("tagCta");
+      if (bt && bt.offsetParent){ const r2 = bt.getBoundingClientRect(), k = r2.height / (bt.offsetHeight || r2.height),
+          c0 = (r2.top + r2.bottom) / 2 - hr.top - m0 - px("--btnSnap") + ms;   // (the buttons' middle on a grid line)
+        home.style.setProperty("--btnSnap", (rnd(near(c0)) - c0).toFixed(2) + "px"); } } }
 }
 if (document.fonts){ document.fonts.ready.then(fitSidebar); document.fonts.addEventListener("loadingdone", fitSidebar); }
 // the panel's outline: one path along its top, right and bottom edges, drawn just inside the panel (so it touches the grid
@@ -1851,7 +1884,7 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
     btn.setAttribute("aria-expanded", v); btn.setAttribute("aria-label", v ? "Close menu" : "Open menu");
     logo.classList.toggle("open", v); logo.setAttribute("aria-expanded", v);
     // the outline around the circle + caret widens to take in the buttons (closed width is in style.css)
-    const bar = document.getElementById("altBar"); bar.style.width = v ? openW() + "px" : ""; bar.classList.toggle("open", v); fit(); openSeq(v); };   // (open: the outline turns the wordmark's darker grey, style.css)
+    const bar = document.getElementById("altBar"); bar.classList.toggle("open", v); if (!v){ navExtra = 0; menu.style.gap = ""; const cl = bar.querySelector(".bar-clip"); if (cl) cl.style.gap = ""; bar.style.width = ""; } fit(); openSeq(v); };   // (open: fit() sets the width, navGrid)   // (open: the outline turns the wordmark's darker grey, style.css)
   // on small screens the whole bar (open or closed) is scaled down from its top-left corner so that, open, it keeps the
   // same distance from the right edge as from the left and top
   // opening the menu: the buttons' outlines un-outline and outline again one after the other (strokeLap, MENU_LAP_STAG ms apart; each later one is that much quicker, so they all finish together), then both glow once at the same time in their own colors (.mglow, style.css);
@@ -1863,12 +1896,21 @@ const MSTICK = {pull:.5, max:36, detach:80, wFollow:8, wBack:7, zBack:.6};
     if (!v || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     bs.forEach((b, i)=>seqT.push(setTimeout(()=>strokeLap(b, LAP.dur - i*MENU_LAP_STAG), MENU_LAP_AT + i*MENU_LAP_STAG)));
     seqT.push(setTimeout(()=>bs.forEach(b=>{ b.classList.remove("mglow"); void b.offsetWidth; b.classList.add("mglow"); b.addEventListener("animationend", ()=>b.classList.remove("mglow"), {once:true}); }), MENU_LAP_AT + LAP.dur + MENU_GLOW_GAP)); };
-  const openW = ()=>Math.round(menu.offsetLeft + menu.offsetWidth + 9.35);   // (+ the right padding, which includes the outline; whole px, so the outline's right side sits on the pixels the same way as its left)
+  let navExtra = 0;   // px added to the open bar so its right side lands on a grid line (spread evenly over the gaps, navGrid)
+  const openW = ()=>Math.round(menu.offsetLeft + menu.offsetWidth - navExtra + 9.35);   // (+ the right padding, which includes the outline; whole px, so the outline's right side sits on the pixels the same way as its left)
+  // open: the outline's right side extends to the next grid line; the extra room is shared evenly by the gaps (caret to the
+  // first button, and between the buttons), so the buttons stay evenly spaced; k = the bar's scale (fit)
+  const navGrid = k=>{ const bar = document.getElementById("altBar"), clip = bar.querySelector(".bar-clip");
+    if (!menu.classList.contains("open")){ navExtra = 0; menu.style.gap = ""; if (clip) clip.style.gap = ""; return; }
+    const W0 = openW(), home = document.getElementById("home"), L = bar.getBoundingClientRect().left - home.getBoundingClientRect().left,
+      g = GRIDINFO.g, ox = GRIDINFO.ox || 0, r0 = L + (W0 - .675) * k, target = ox + Math.ceil((r0 - ox - .01) / g) * g,
+      extra = Math.max(0, (target - L) / k + .675 - W0), n = Math.max(1, menu.querySelectorAll(".side-cta").length), d = 14 + extra / n;
+    navExtra = extra; menu.style.gap = d + "px"; if (clip) clip.style.gap = d + "px"; bar.style.width = (W0 + extra) + "px"; };
   const fit = ()=>{ const bar = document.getElementById("altBar"); if (!bar.offsetParent) return;
     const room = innerWidth - 2*bar.offsetLeft, base = document.getElementById("home").classList.contains("alt") ? altK() : 1,   // smaller screens: 9/11 size on phones, growing smoothly to full size at ALT_W, like GET THE BOOK and the wordmark (--ak)
       k = Math.min(base, room/openW());
     bar.style.transform = k < 1 ? `scale(${k.toFixed(4)})` : "";
-    document.getElementById("home").style.setProperty("--ak", k.toFixed(4)); fitSidebar(); };   // (fitSidebar: the grid follows the title, which moves with --ak)   // (GET THE BOOK, the wordmark, copyright, SKIP TO END and the tagline's spot follow the bar's own scale, so GET THE BOOK is always as tall as the menu's buttons, even where the bar shrinks further to fit)
+    document.getElementById("home").style.setProperty("--ak", k.toFixed(4)); fitSidebar(); navGrid(k); };   // (fitSidebar: the grid follows the title, which moves with --ak)   // (GET THE BOOK, the wordmark, copyright, SKIP TO END and the tagline's spot follow the bar's own scale, so GET THE BOOK is always as tall as the menu's buttons, even where the bar shrinks further to fit)
   addEventListener("resize", fit); document.addEventListener("alt-change", fit); if (document.fonts) document.fonts.ready.then(fit);
   btn.addEventListener("click", e=>{ e.stopPropagation(); const opening = !menu.classList.contains("open"); set(opening); });
   logo.addEventListener("click", e=>{ e.stopPropagation(); const opening = !menu.classList.contains("open"); set(opening);
@@ -1995,6 +2037,10 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
     const END = ["BRAND", "[DIS]ASSEMBLY"], END_C = ["ddddd", "llllldddddddd"];
     const IN_FIRST = 400, IN_STEP = 130;   // ms: the first scramble: the first letter settles after IN_FIRST, then one more every IN_STEP, through the whole phrase (about 2.6 s)
     const RE_EVERY = 7000, RE_AT = [2000, 3000], RE_FIRST = 400, RE_STEP = 160;   // ms: the words scramble again every RE_EVERY, BRAND RE_AT[0] and [DIS]ASSEMBLY RE_AT[1] after the first scramble has finished
+    // (now: after the first scramble, the whole title scrambles again as one phrase, starting right as the falling circles
+    //  start to drop, every second drop (RE_FALLS): the middle column's bottom piece letting go, window.bgLoop from Hero;
+    //  RE_EVERY and RE_AT are no longer used)
+    const RE_FALLS = 2; let firstDone = false, fdClk = 0, lastRid = null;
     const D0 = IN_FIRST + (END[0].length + END[1].length - 1)*IN_STEP;   // the first scramble's end
     el.innerHTML = END.map((L, li)=>[...L].map((ch, i)=>{ const d = END_C[li][i] === "d" ? ' class="tag-dark"' : "";
       return ch === "[" || ch === "]" ? '<b class="' + (ch === "[" ? "tb-o" : "tb-c") + (d ? " tag-dark" : "") + '"></b>' : '<span' + d + '></span>'; }).join("")).join("<br>");
@@ -2006,12 +2052,21 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
     let lastE = 0;
     const glowCta = ()=>{ for (const b of [cta, document.getElementById("tagAbout"), document.getElementById("tagHome"), document.getElementById("tagPortfolio")]){ if (!b) continue; b.classList.remove("glow"); void b.offsetWidth; b.classList.add("glow"); } };   // (ABOUT beside it glows at the same time, in its own orange)
     const render = ()=>{ const e = performance.now() - t0; let k = 0;
-      END.forEach((L, li)=>{ const r0 = D0 + RE_AT[li], n = e < r0 ? -1 : Math.floor((e - r0)/RE_EVERY), st = r0 + n*RE_EVERY;
+      const bl = window.bgLoop ? window.bgLoop() : null, clk = bl ? bl.clk : e;
+      const NL0 = END[0].length + END[1].length, reStep = bl && bl.dur > 2*RE_FIRST ? (bl.dur - 2*RE_FIRST) / (NL0 - 2) : RE_STEP,   // (each round ends as the drop on the leftmost side ends: its last letter settles at bl.dur)
+        t1 = RE_FIRST + (END[0].length - 1)*reStep, rEnd = t1 + RE_FIRST + (END[1].length - 1)*reStep;   // BRAND scrambles first and settles; [DIS]ASSEMBLY only starts scrambling as BRAND's last letter settles (t1)
+      if (!firstDone && e >= D0){ firstDone = true; fdClk = clk; }
+      let rs = null, rid = null;   // the current round: ms since it started (it starts as a drop starts, every RE_FALLS drops, and only after the first scramble)
+      if (firstDone && bl){ const f = Math.floor((clk - bl.hold) / bl.P), fe = f - (((f % RE_FALLS) + RE_FALLS) % RE_FALLS), s = bl.hold + fe * bl.P;
+        if (fe >= 0 && s >= fdClk){ rs = clk - s; rid = fe; } }
+      END.forEach((L, li)=>{
         for (let i = 0; i < L.length; i++, k++){
-          const done = n < 0 ? e >= IN_FIRST + k*IN_STEP : e >= st + RE_FIRST + i*RE_STEP;   // first scramble: by its place in the phrase; later ones: in the word
+          const done = !firstDone ? e >= IN_FIRST + k*IN_STEP : rs === null || (li === 0 ? rs >= RE_FIRST + i*reStep : rs < t1 || rs >= t1 + RE_FIRST + i*reStep);   // first scramble: through the whole phrase; later rounds: BRAND, then [DIS]ASSEMBLY
           const ch = done ? L[i] : CAPS[Math.floor(Math.random()*CAPS.length)];
           if (S[k].textContent !== ch) S[k].textContent = ch; } });
-      for (let n = -1; doneAt(n) <= e; n++) if (doneAt(n) > lastE) glowCta();   // (a round that has just finished)
+      if (firstDone && lastE < D0 && e >= D0) glowCta();   // the first scramble has just finished
+      const NL = END[0].length + END[1].length;
+      if (rs !== null && rs >= rEnd && rid !== lastRid){ lastRid = rid; glowCta(); }   // a round has just finished
       lastE = e; };
     render(); iv = setInterval(render, TAG_CYCLE);
   };
@@ -2183,13 +2238,53 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
 // the game-done page: HOME, ABOUT, PORTFOLIO and GET THE BOOK in a row under the title, 14 px apart, centered together
 // (smaller screens show only HOME and GET THE BOOK: the hidden ones are skipped); each button's shift from the middle of
 // the screen goes on #home as --taH / --taA / --taP / --taC (style.css)
-{const bs=[["tagHome","--taH"],["tagAbout","--taA"],["tagPortfolio","--taP"],["tagCta","--taC"]].map(([id,v])=>[document.getElementById(id),v]).filter(b=>b[0]),home=document.getElementById("home");
+{let ruCv=null;const bs=[["tagHome","--taH"],["tagAbout","--taA"],["tagPortfolio","--taP"],["tagCta","--taC"]].map(([id,v])=>[document.getElementById(id),v]).filter(b=>b[0]),home=document.getElementById("home");
   // wide screens (on the end page): the row is scaled (--taK) to exactly the width of the title's [DIS]ASSEMBLY line
   const th=document.getElementById("tagHead"),lineW=()=>{if(!th||!th.classList.contains("mid"))return 0;const br=th.querySelector("br");if(!br)return 0;
     const rg=document.createRange();rg.setStartAfter(br);rg.setEnd(th,th.childNodes.length);return rg.getBoundingClientRect().width};
+  // the [DIS]ASSEMBLY line's ink: from the left edge of the "[" to the right edge of the last letter (the boxes include each
+  // letter's side bearings, and the "[" has a wide one, so the box started visibly left of the bracket); [left, right] in page px
+  const inkSpan=()=>{if(!th||!th.classList.contains("mid"))return null;const br=th.querySelector("br");if(!br)return null;
+    const tw=document.createTreeWalker(th,NodeFilter.SHOW_TEXT),ns=[];let n,after=false;
+    while((n=tw.nextNode())){if(!after){if(br.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING)after=true;else continue}if(n.nodeValue.trim())ns.push(n)}
+    if(!ns.length)return null;const f=ns[0],l=ns[ns.length-1],fi=f.nodeValue.search(/\S/),li=l.nodeValue.replace(/\s+$/,"").length-1;
+    const rr=(nd,i)=>{const g=document.createRange();g.setStart(nd,i);g.setEnd(nd,i+1);return g.getBoundingClientRect()};
+    const fs=parseFloat(getComputedStyle(th).fontSize),m=ruCv||(ruCv=document.createElement("canvas").getContext("2d"));m.font=`400 ${fs}px "Proto Mono"`;
+    const a=rr(f,fi),b=rr(l,li);return [a.left-m.measureText("[").actualBoundingBoxLeft,b.left+m.measureText("Y").actualBoundingBoxRight]};   // (the final letters' edges, "[" and "Y", even while the title scrambles: Proto Mono is monospaced, so the letter boxes don't move and the buttons stay put)
   const place=()=>{const on=bs.filter(([b])=>b.offsetWidth>0);if(!on.length)return;const P=on.reduce((s,[b])=>s+b.offsetWidth,0)+14*(on.length-1);
-    const wide=home.classList.contains("free"),T=wide?lineW():0,k=T>0?T/P:1;home.style.setProperty("--taK",k.toFixed(4));
-    let x=-P*k/2;for(const [b,v] of on){home.style.setProperty(v,x.toFixed(2)+"px");x+=(b.offsetWidth+14)*k}};
+    const wide=home.classList.contains("free"),ink=wide?inkSpan():null,T=ink?ink[1]-ink[0]:0,k=T>0?T/P:1;home.style.setProperty("--taK",k.toFixed(4));
+    const hb=home.getBoundingClientRect(),dx=ink?(ink[0]+ink[1])/2-(hb.left+hb.width/2):0;   // (the row and the divider are centered on the ink, not the box)
+    let x=-P*k/2+dx;for(const [b,v] of on){home.style.setProperty(v,x.toFixed(2)+"px");x+=(b.offsetWidth+14)*k}
+    // the divider: exactly halfway between the baseline of the title's second line and the top of the buttons, as wide as the
+    // [DIS]ASSEMBLY line
+    const ru=document.getElementById("tagRule");if(ru&&th&&th.classList.contains("mid")){const hr=home.getBoundingClientRect(),tr=th.getBoundingClientRect(),cs=getComputedStyle(th),
+        fs=parseFloat(cs.fontSize),L=cs.lineHeight.endsWith("px")?parseFloat(cs.lineHeight):fs*1.05,m=ruCv||(ruCv=document.createElement("canvas").getContext("2d"));
+      m.font=`400 ${fs}px "Proto Mono"`;const mt=m.measureText("B"),A=mt.fontBoundingBoxAscent||fs*.8,D=mt.fontBoundingBoxDescent||fs*.2,
+        base2=tr.top-hr.top+L+(L-(A+D))/2+A,bTop=Math.min(...on.map(([b])=>b.getBoundingClientRect().top))-hr.top,w=T||P*k;
+      ru.style.top=((base2+bTop)/2).toFixed(2)+"px";ru.style.width=w.toFixed(2)+"px";ru.style.marginLeft=dx.toFixed(2)+"px";
+      // dashed (8 px dashes with round ends, was 4.5; the gaps stretched evenly, about 4.5 px, so a whole number fit), and
+      // always moving like a conveyor belt: the dashes slide slowly to the right, one dash + gap every RULE_MARCH ms
+      // (--rp, @keyframes ruleMarch in style.css; still with reduced motion); an inline SVG drawn to the line's exact
+      // width, only again when the width changes
+      const wk=w.toFixed(1);if(ru._w!==wk){ru._w=wk;const D=8,n=Math.max(2,Math.round((w+4.5)/(D+4.5))),gv=(w-n*D)/(n-1);
+        ru.innerHTML=`<svg width="${w}" height="1.5"><line x1=".75" y1=".75" x2="${w-.75}" y2=".75" stroke-dasharray="${D-1.5} ${gv+1.5}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}
+      // the outline around the title and the buttons: its sides on grid lines, each axis on its own as evenly around the
+      // content as the grid allows (left room = right room as near as possible, top = bottom likewise; the two axes don't
+      // have to match), at least BOX_PAD px clear of the title's capitals, the edges of its ink and the bottom of the
+      // buttons; drawn dashed and marching like the divider (an inline SVG rounded rect, redrawn when its size changes)
+      const bx=document.getElementById("tagBox");if(bx){
+        const capTop=base2-L-(mt.actualBoundingBoxAscent||fs*.7),bBot=Math.max(...on.map(([b])=>b.getBoundingClientRect().bottom))-hr.top,
+          cx=hr.width/2+dx,half=Math.max(w,P*k)/2,g=GRIDINFO.g,sn=v=>Math.round(v*GRID_DPR())/GRID_DPR();
+        // pick the pair of grid lines (o = the grid's offset on that axis) around [a, b] with the most even room, then the snuggest
+        const fit=(a,b,o)=>{const j0=Math.floor((a-BOX_PAD-o)/g),j1=Math.ceil((b+BOX_PAD-o)/g);let best=null;
+          for(let i=0;i<4;i++)for(let j=0;j<4;j++){const u=o+(j0-i)*g,v=o+(j1+j)*g,s=Math.abs((a-u)-(v-b))+.15*((a-u)+(v-b));if(!best||s<best[2])best=[u,v,s]}
+          return [sn(best[0]),sn(best[1])]};
+        const [x0,x1]=fit(cx-half,cx+half,GRIDINFO.ox||0),[y0,y1]=fit(capTop,bBot,GRIDINFO.oy||0),sw=1.5,bw=x1-x0,bh=y1-y0;
+        Object.assign(bx.style,{left:(x0-sw/2)+"px",top:(y0-sw/2)+"px",width:(bw+sw)+"px",height:(bh+sw)+"px"});
+        const bk=bw.toFixed(1)+"x"+bh.toFixed(1);if(bx._k!==bk){bx._k=bk;const r=12,len=2*(bw-2*r)+2*(bh-2*r)+2*Math.PI*r,D=8,n=Math.max(4,Math.round(len/(D+4.5))),gv=len/n-D;
+          bx.innerHTML=`<svg width="${bw+sw}" height="${bh+sw}"><rect x="${sw/2}" y="${sw/2}" width="${bw}" height="${bh}" rx="${r}" stroke-dasharray="${D-1.5} ${gv+1.5}" style="--rp:${(D+gv).toFixed(3)}px;animation-duration:${RULE_MARCH}ms"/></svg>`}}}};
+  const BOX_PAD=16;   // px: the outline's least room around the title and buttons (then out to grid lines, each axis as evenly as it can)
+  const RULE_MARCH=1350;   // ms: the divider's dashes move one dash + gap to the left in this time (half a cycle of the falling circles)
   window.tagBtnPlace=place;   // (also run every frame on the end page, script above: the title's size and text settle there)
   addEventListener("resize",place);document.addEventListener("alt-change",()=>requestAnimationFrame(place));
   if(document.fonts){document.fonts.ready.then(place);document.fonts.addEventListener("loadingdone",place)}
