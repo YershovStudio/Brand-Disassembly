@@ -114,7 +114,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
    as the buttons): the wordmark alone (#altMark; clicking it replays) */
 #home #corner,#home #topLogo{display:none}
 .alt-bar,.alt-mark{display:none}
-#home .alt-bar{display:block;position:absolute;z-index:3;left:clamp(14px,3vw,32px);top:clamp(14px,3vw,28px);left:round(clamp(14px,3vw,32px),1px);top:round(clamp(14px,3vw,28px),1px);transition:opacity .6s ease,width .4s cubic-bezier(.45,0,.35,1)}
+#home .alt-bar{display:block;position:absolute;z-index:3;left:clamp(14px,3vw,32px);top:clamp(14px,3vw,28px);left:round(clamp(14px,3vw,32px),1px);top:round(clamp(14px,3vw,28px),1px);transition:opacity .6s ease,width .7s cubic-bezier(.3,0,.2,1)}   /* opening / closing: the outline widens / narrows over 0.7 s, soft start and long soft finish (was 0.4 s in-out) */
 /* ...in an outline like the buttons' (1.5 px light grey, 6 px corners, off-white fill); while the menu is open the outline
    widens to take in the three buttons (script.js sets the open width; closed it's just the circle + caret: 8 + 26 + 6 + 12 + 8 px + outline) */
 #home .alt-bar{--nav-grey:#cdcac4;box-sizing:border-box;width:63px;padding:7.35px 9.35px;background:var(--bg);border:0;border-radius:6px;position:absolute}
@@ -125,7 +125,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
    stretched over the padding; the outline is outside it, on top, so the clip can never shave its right side */
 .bar-clip{display:flex;align-items:center;gap:14px;margin:-7.35px -9.35px;padding:7.35px 9.35px;overflow:hidden;border-radius:6px}
 .bar-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.bar-line rect{x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px;fill:none;stroke:var(--nav-grey);stroke-width:1.35;transition:stroke .4s ease}
+.bar-line rect{x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px;fill:none;stroke:var(--nav-grey);stroke-width:1.35;transition:stroke .6s ease}
 .alt-bar.open .bar-line rect{stroke:var(--line)}   /* open: the outline turns the same darker grey as the BRAND [DIS]ASSEMBLY wordmark */
 #home .alt-bar .burger-menu{flex:none}
 #home .alt-bar{transform-origin:0 0}   /* scaled down on small screens (script.js, fit()) */
@@ -151,7 +151,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .tag-head{display:none}
 #home .tag-head{display:block;position:absolute;z-index:2;margin:0;
   left:round(clamp(14px,3vw,32px),1px);top:calc(round(clamp(14px,3vw,28px),1px) + 40.7px + 32px);
-  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;word-spacing:-.25em;font-size:clamp(20px,2.25vw,36px);line-height:1.05;
+  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;word-spacing:-.25em;font-size:clamp(20px,2.75vw,48px);line-height:1.05;
   color:var(--line);white-space:nowrap;pointer-events:none;transition:opacity .4s ease}   /* --line #9d9b97: between the nav's light grey and --ink */
 #home .tag-head .tag-dark{color:var(--ink)}   /* "One brand." in the darker text grey (#5f5e5b); "Four parts." stays --line */
 #home .tag-head .kp{font-weight:inherit;margin-left:-.15em}   /* the periods sit 0.15 em closer to the letter before them (like the bracket kerning) */
@@ -160,14 +160,14 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .alt-logo{display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;color:var(--brand-grey);cursor:pointer;transition:color .2s}
 .alt-logo:hover{color:#2f2e2c}
 .alt-logo:focus-visible{outline:1.5px solid var(--line);outline-offset:3px;border-radius:4px}
-.logo-caret{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(-90deg);transition:transform .35s ease}
+.logo-caret{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(-90deg);transition:transform .6s cubic-bezier(.3,0,.2,1)}
 .alt-logo.open .logo-caret{transform:rotate(90deg)}
 .alt-logo .logo-caret{stroke:var(--nav-grey)}   /* the caret: same light grey as the outline around it (its 1.8 in a 16-unit box drawn at 12 px = 1.35 px, like the outline) */
 /* the top-left nav's strokes are all 1.35 px: its outline, the caret and the three buttons' outlines in it (same as the chapter caption boxes) */
 .burger-menu .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}   /* the caret: same light grey as the outline around it */
 #home .burger-menu{display:flex;flex-direction:row;align-items:center;gap:14px;
-  opacity:0;visibility:hidden;transform:translateX(-8px);transition:opacity .25s ease,transform .25s ease,visibility 0s .25s}
-#home .burger-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s ease,transform .25s ease}
+  opacity:0;visibility:hidden;transform:translateX(-8px);transition:opacity .35s ease,transform .5s cubic-bezier(.3,0,.2,1),visibility 0s .5s}
+#home .burger-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .5s ease .1s,transform .7s cubic-bezier(.3,0,.2,1)}   /* the buttons fade in a touch after the outline starts widening and slide in with it (was 0.25 s, all at once) */
 .burger-menu .side-cta{white-space:nowrap}
 #home.alt .burger{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;position:absolute;z-index:3;
   right:clamp(14px,3vw,32px);top:clamp(14px,3vw,28px);width:34px;height:34px;padding:0;box-sizing:border-box;cursor:pointer;
@@ -420,3 +420,153 @@ html.home-on body{position:fixed;inset:0;min-height:0}
    colors, like their hover glow (narrow, outside only); in and out over 1.6 s */
 .burger-menu .side-cta.mglow{animation:menuGlow 1.6s cubic-bezier(.45,0,.35,1) both}
 @keyframes menuGlow{0%,100%{box-shadow:0 0 0 0 transparent}45%,55%{box-shadow:0 0 8px 1px var(--cta-glow)}}
+/* the game's finale: the tagline (now BRAND / [DIS]ASSEMBLED) flashes twice; its brackets kerned tighter like the wordmark's */
+#home .tag-head .tb-o{font-weight:inherit;margin-left:-.102em;margin-right:-.15em}   /* (margin-left: the [ has more room on its left than B, .2 em vs .098 em in the font, so it hangs out by the difference and the line's ink lines up with BRAND above) */
+#home .tag-head .tb-c{font-weight:inherit;margin-left:-.15em}
+/* the title's letters flash twice in the STRATEGY piece's orange (was: dimming to 10% opacity twice) */
+#home .tag-head.tflash,#home .tag-head.tflash *{animation:tagFlash .45s cubic-bezier(.45,0,.35,1) 2}
+@keyframes tagFlash{50%{color:var(--orange)}}   /* played twice; the start and end are each letter's own gray (with no keyframe between the two flashes, it stayed orange: one long flash) */
+/* SKIP TO END (bottom right, 14 px left of GET THE BOOK; its right edge is set by script.js): a text label, not a button (it was GET THE BOOK's button style in the wordmark's grey) */
+#skipGame{position:absolute;bottom:calc(round(clamp(14px,3vw,28px),1px) + 10.7px);z-index:2;display:inline-block;margin:0;padding:0;border:0;background:none;cursor:pointer;
+  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;font-size:9px;line-height:9px;color:#cdcac4;white-space:nowrap;
+  transition:opacity .6s ease,color .3s ease}   /* a plain text label like the copyright (9 px, its light grey), centered on GET THE BOOK's middle; darker grey on hover */
+#skipGame.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+#skipGame:hover,#skipGame:focus-visible{color:var(--line);outline:none}
+#home.alt #skipGame{font-size:7.5px;line-height:7.5px;bottom:calc(round(clamp(14px,3vw,28px),1px) + 8.7px)}
+/* the game done (#home .tag-head.mid): the title BRAND / [DIS]ASSEMBLY in the middle of the screen, lines centered, nudged up
+   by half the button + gap under it so the two sit centered as a pair */
+#home .tag-head.mid,#home.alt .tag-head.mid{left:50%;top:calc(50% - 23px);transform:translate(-50%,-50%);text-align:center}
+#home.alt .tag-head.mid{top:calc(50% - 19px)}
+/* GET THE BOOK under the title once the game is done (BRAND / [DIS]ASSEMBLY): the same button as bottom right (which is
+   hidden then); 16 px under the title (its two lines are 2 x 1.05 x the font size; half of that below the middle), centered */
+#tagCta{position:absolute;left:50%;top:calc(50% - 23px + 1.05*clamp(20px,2.75vw,48px) + 16px);transform:translateX(-50%);z-index:2;display:inline-block;
+  padding:8px 11px;font-size:12px;white-space:nowrap;--cta-line:hsl(200 25% 55%);--cta-line-hi:hsl(200 25% 55%);color:var(--cta-line);transition:opacity .6s ease,box-shadow .5s cubic-bezier(.45,0,.35,1)}
+#tagCta.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+#tagCta:hover,#tagCta:focus-visible{background:var(--cta-fill);box-shadow:0 0 8px 1px var(--cta-glow)}
+#tagCta .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}
+#home.alt #tagCta{top:calc(50% - 19px + 1.05*clamp(20px,2.75vw,48px) + 16px);font-size:9.8px;padding:6.55px 9px;border-radius:4.9px}
+#home.alt #tagCta .btn-line rect{stroke-width:1.1;x:.55px;y:.55px;width:calc(100% - 1.1px);height:calc(100% - 1.1px);rx:4.35px}
+/* the game's finale: while the title scrambles into the middle and flashes, everything else is dimmed behind it by a veil
+   of page background (#tagVeil, made by script.js, tagFinale), so the letters read clearly over the pieces; the middle
+   title sits above it */
+#home .tag-veil{position:absolute;inset:0;z-index:3;pointer-events:none;background:var(--bg);opacity:0;transition:opacity .4s cubic-bezier(.45,0,.35,1)}
+#home .tag-veil.on{opacity:.75}
+#home .tag-head.mid.fin{z-index:4}
+/* the game's own replay: the pieces flying off are drawn on this canvas, above the end page's title, button and nav (script.js, cvTop) */
+#home .hero-top{position:absolute;top:0;left:0;width:100%;height:100%;z-index:5;pointer-events:none}
+/* the bottom-left wordmark restarts the title sequence: everything on the home page fades out first (script.js, Hero.restart(), RESTART_OUT) */
+#home.restarting > *{opacity:0!important;transition:opacity .45s cubic-bezier(.45,0,.35,1)!important}
+/* the game's counter under the top-left tagline: 01/04 ... 04/04 (script.js sets its text and its top, 14 px under the tagline) */
+#home .tag-count{position:absolute;z-index:2;margin:0;left:round(clamp(14px,3vw,32px),1px);top:0;
+  font-family:"Proto Mono",var(--mono);font-weight:400;font-size:max(12px,calc(clamp(20px,2.75vw,48px)*.354));line-height:1;letter-spacing:-.05em;color:var(--line);
+  white-space:nowrap;pointer-events:none;transition:opacity .4s ease,color .5s ease}
+#home.alt .tag-count{font-size:12px}
+#home .tag-count.gone{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+/* the end page: GET THE BOOK under the title glows once each time BRAND / [DIS]ASSEMBLY has finished unscrambling (script.js, tagIn):
+   the same narrow glow as its hover, in and out over 1.9 s */
+#tagCta.glow{animation:tagCtaGlow 1.9s cubic-bezier(.45,0,.35,1) both}
+@keyframes tagCtaGlow{0%,100%{box-shadow:0 0 0 0 transparent}45%,55%{box-shadow:0 0 8px 1px var(--cta-glow)}}
+/* the spaces between words in Proto Mono text are 0.25 em narrower everywhere, like the tagline header, the wordmark and the
+   description on a clicked piece: the buttons (GET THE BOOK, REPLAY), the copyright, SKIP TO END, the menus; and the credit on the canvas (WORD_GAP in script.js) */
+.side-cta,.replay,.corner-btn,#home .copy,#skipGame,.side-h,.side-nav a{word-spacing:-.25em}   /* (not the caption boxes: the spaces there frame the divider, and the box is sized from its own measure) */
+
+/* ───────────── ABOUT (#about) ─────────────
+   Shown inside the home view (#home.about-on, set by route() in script.js), so the nav stays exactly the same and in the
+   same spot: the top-left circle + menu, the wordmark and copyright bottom left, GET THE BOOK bottom right. The canvas,
+   the tagline and the counter are hidden meanwhile. Quiet and minimal: the home page's faint grid (the same square size,
+   line and color, fading out toward the corners from 55% of the way, and spreading out from the middle as the page opens,
+   like the home page's), Proto Mono Regular throughout (tracking -50, spaces 0.25 em narrower), the tagline header's
+   two-tone title, small grey section titles over a light divider, the four parts in their chapter colors. */
+@property --abR{syntax:"<percentage>";inherits:false;initial-value:0%}
+#home .about,#home .ab-grid{display:none}
+#home.about-on .about,#home.about-on .ab-grid{display:block}
+#home.about-on #hero,#home.about-on .hero-top,#home.about-on .cap-layer,#home.about-on .tag-head,#home.about-on .tag-count,
+#home.about-on .skip-cta,#home.about-on .tag-cta,#home.about-on .tag-veil{display:none!important}
+#home.about-on #altBar,#home.about-on #altMark,#home.about-on #copyLine,#home.about-on #zoomCta{opacity:1!important;visibility:visible!important}
+#home.about-on #altBar,#home.about-on #altMark,#home.about-on #zoomCta{pointer-events:auto}
+/* the grid: 1 px lines in the canvas grid's color, GRIDINFO's square size (--g, set by script.js), starting at the top-left
+   corner; masked by a soft circle from the middle: full strength to 55% of the way to the corners, gone at them (--abR
+   grows from 0 to 100% as the page opens: slow at first, faster toward the corners, like the end page's reveal) */
+#home .ab-grid{position:absolute;inset:0;z-index:1;pointer-events:none;--g:24px;
+  background-image:linear-gradient(to right,rgba(179,176,170,.09) 1px,transparent 1px),linear-gradient(to bottom,rgba(179,176,170,.09) 1px,transparent 1px);
+  background-size:var(--g) var(--g);background-position:0 var(--gy,0px);
+  -webkit-mask-image:radial-gradient(farthest-corner at 50% 50%,#000 calc(var(--abR)*.55),transparent var(--abR));
+  mask-image:radial-gradient(farthest-corner at 50% 50%,#000 calc(var(--abR)*.55),transparent var(--abR));--abR:100%}
+#home .ab-grid.rev{animation:abReveal 1.4s cubic-bezier(.6,0,.9,.55) both}
+@keyframes abReveal{from{--abR:0%}to{--abR:100%}}
+#home .about{position:absolute;inset:0;z-index:1;overflow-y:auto;overscroll-behavior:contain;
+  font-family:"Proto Mono",var(--mono);font-weight:400;letter-spacing:-.05em;word-spacing:-.25em;color:var(--body)}
+#home .about.rev{animation:abIn .9s cubic-bezier(.45,0,.35,1) .25s both}
+@keyframes abIn{from{opacity:0}to{opacity:1}}
+#home .ab-main{max-width:560px;margin:0 auto;padding:clamp(120px,18vh,180px) 24px clamp(110px,16vh,160px)}   /* (clear of the top-left nav and the bottom buttons) */
+#home .ab-title{--abG:clamp(16px,3vh,26px);margin:0 0 var(--abG);padding-bottom:calc(var(--abG) + 3px);text-box-trim:trim-end;text-box-edge:cap alphabetic;position:relative;font-weight:400;font-size:clamp(28px,3.4vw,48px);line-height:.95;color:var(--line)}
+#home .ab-title::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:1.5px;background:var(--line)}   /* the line under it: exactly halfway between the baseline of "the book" and the top of the capitals below (--abG each side; the title is trimmed to its baseline and the lead paragraph to its cap height, text-box-trim), 3 px thick with rounded ends (was 1.5 px, square), in --line #9d9b97 like "About" (was --ink like "the book", before that the light grey --ghost), 4 px under the text, across the full column */
+#home .ab-dark{color:var(--ink);word-spacing:-.4em}   /* "the book": the space 0.4 em narrower (0.15 em tighter than the rest of the page's Proto Mono text) */
+#home .ab-kp{font-weight:inherit;margin-left:-.15em}   /* periods 0.15 em closer to the letter before (like the header) */
+#home .ab-ko{font-weight:inherit;margin-right:-.15em}#home .ab-kc{font-weight:inherit;margin-left:-.15em}   /* bracket kerning, like the wordmark */
+#home .about p{margin:0 0 14px;font-size:14px;line-height:1.65}
+#home .about .ab-lead{font-size:16px;line-height:1.55;color:var(--ink)}
+#home .ab-sec{margin-top:clamp(36px,6vh,56px)}
+#home .ab-h{margin:0 0 16px;padding-bottom:5.5px;box-shadow:inset 0 -1.5px 0 var(--brand-grey);font-weight:400;font-size:12px;color:var(--brand-grey)}   /* (the line in the heading's own grey, --brand-grey; was the light --ghost) */   /* the line under it: 4 px under the heading (was 9), 1.5 px thick (was 1; drawn as an inset shadow, a CSS border would round 1.5 down to 1) and across the full column, like the title's (was only as long as the heading, before that the full column) */
+#home .ab-parts{list-style:none;margin:0;padding:0}
+#home .ab-parts li{display:grid;grid-template-columns:12px 1fr;column-gap:12px;padding:9px 0}
+#home .ab-parts .sw{width:12px;height:12px;margin-top:3px;border-radius:3px;border:1.35px solid var(--c);background:var(--cf)}
+#home .ab-parts .n{font-size:12px;line-height:18px;color:var(--faint)}
+#home .ab-parts .nm{display:block;font-size:14px;line-height:18px;color:var(--c)}
+#home .ab-parts .d{display:block;margin-top:3px;font-size:13px;line-height:1.55;color:var(--body)}
+#home .ab-links a{text-decoration:none;font-size:12px;color:var(--line);transition:color .3s ease}
+#home .ab-links a:hover{color:var(--ink)}
+/* About page body text (the lead paragraph, the chapter descriptions, the author line): Neue Kabel Light (weight 300; was Regular).
+   It's an Adobe Fonts typeface: "neue-kabel" is its name in an Adobe Fonts web kit (add the kit's <link> in index.html);
+   until then "Neue Kabel" only shows where it's installed (e.g. via Adobe Fonts on this Mac), otherwise Jost */
+#home .about .ab-lead,#home .ab-parts .d,#home .ab-sec > p:not(.ab-links),#home .ab-author p{font-family:"neue-kabel","Neue Kabel",var(--sans);font-weight:300;font-style:normal;letter-spacing:0;word-spacing:normal}
+#home .about .ab-lead b,#home .ab-sec > p:not(.ab-links) b,#home .ab-author p b{margin:0}   /* the Proto Mono period / bracket kerning doesn't apply to Neue Kabel */
+/* THE AUTHOR: the line on two lines, the PORTFOLIO button to its right (at the column's right edge, centered on the two lines),
+   in the top-left menu's style: green outline and text, 12 px, 8 / 11 px padding, 1.35 px outline, no fill, a narrow glow on hover, the outline lap on hover */
+#home .ab-author{display:flex;align-items:center;justify-content:space-between;gap:24px}
+#home .ab-author p{margin:0}
+#home .ab-author .side-cta{flex:none;white-space:nowrap;font-size:12px;padding:8px 11px;background:var(--bg);color:var(--cta-line)}
+#home .ab-author .side-cta:hover,#home .ab-author .side-cta:focus-visible{background:var(--bg);box-shadow:0 0 8px 1px var(--cta-glow)}
+#home .ab-author .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}
+/* FOUR PARTS: two rows of two (STRATEGY, LANGUAGE / VISUALS, APPLICATION) */
+#home .ab-parts{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+#home .about .ab-lead{text-box-trim:trim-start;text-box-edge:cap alphabetic}   /* (trimmed to the top of its capitals, so the line above sits exactly halfway) */
+/* the whole About content sits in a box: a 1.35 px outline in the nav's light grey (#cdcac4, like the top-left menu's outline),
+   12 px rounded corners, no fill (the grid shows through; an off-white fill was tried), clamp(24px,5vw,48px) padding inside;
+   the space above and below it keeps it clear of the top-left nav and the bottom buttons */
+#home .ab-main{box-sizing:border-box;max-width:min(656px,calc(100% - 48px));margin:clamp(120px,18vh,180px) auto clamp(110px,16vh,160px);
+  padding:clamp(24px,5vw,48px);border-radius:12px;position:relative}
+/* the box's outline is an SVG line (.ab-frame, drawn by script.js) with a jigsaw tab sticking out of the middle of each side
+   (top, right, bottom, left), shaped like the pieces' tabs: a third of the side long, 14 px deep, rounded with fillets of half the depth */
+#home .ab-frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#home .ab-frame path{fill:none;stroke:#cdcac4;stroke-width:1.35;stroke-linejoin:round}
+#home .about .ab-bl{display:inline-block;width:0;height:0;vertical-align:baseline}   /* invisible marker: its top is the baseline of the lead paragraph and the author lines (script.js puts it on a grid line) */
+/* the About page's body text (lead paragraph, chapter descriptions, author lines) in the lighter grey of "About" (--line #9d9b97;
+   was the dark --ink / --body); "the book" in the title stays --ink */
+#home .about .ab-lead,#home .ab-parts .d,#home .ab-author p{color:var(--line)}
+/* the About grid is drawn on a canvas by script.js (exact line positions, moving with the scroll), not as this background */
+#home .ab-grid{background-image:none}
+#home .ab-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#home .ab-title::after{height:1.5px;border-radius:0;background:var(--brand-grey)}   /* the line under "About / the book" is back, like the section headings' lines: 1.5 px, square ends, --brand-grey (it was hidden; before that 3 px with rounded ends in --line) */
+#home .ab-title{padding-bottom:calc(var(--abG) + 1.5px)}
+/* windows under 1400 px wide: the About page's chapter descriptions are left out (just the squares and names), so the
+   sections below come up; script.js (AB_MID) also moves everything up a grid line there */
+@media (max-width:1399.98px){#home .ab-parts .d{display:none}}
+/* under 700 px wide (no grid on the About page, script.js AB_NOGRID): the content starts higher (just under the top-left
+   menu) and everything is a bit smaller, so it doesn't jump down when the grid goes away */
+@media (max-width:699.98px){
+  #home .ab-main{margin-top:72px;margin-bottom:96px;padding:20px}
+  #home .ab-title{font-size:26px;--abG:14px}
+  #home .about .ab-lead{font-size:14px;line-height:1.5}
+  #home .about p{font-size:13px}
+  #home .ab-sec{margin-top:28px}
+  #home .ab-h{font-size:11px;margin-bottom:12px}
+  #home .ab-parts li{padding:6px 0}
+  #home .ab-parts .nm{font-size:13px}
+  #home .ab-author .side-cta{font-size:11px;padding:7px 10px}
+  #home .ab-more{display:none}   /* the author line ends at "Oleg Yershov." */
+}
+#home .about{overflow:hidden}   /* the About page doesn't scroll (was overflow-y:auto) */
+/* all three About divider lines (under the title, FOUR PARTS, THE AUTHOR) in the light grey --faint #b3b0aa (--line #9d9b97 was too dark; --brand-grey before that) */
+#home .ab-title::after{background:var(--faint)}
+#home .ab-h{box-shadow:inset 0 -1.5px 0 var(--faint)}
