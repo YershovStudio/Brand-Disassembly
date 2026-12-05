@@ -439,12 +439,12 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #home.alt .tag-head.mid{top:calc(50% - 19px)}
 /* GET THE BOOK under the title once the game is done (BRAND / [DIS]ASSEMBLY): the same button as bottom right (which is
    hidden then); 16 px under the title (its two lines are 2 x 1.05 x the font size; half of that below the middle), centered */
-#tagCta{position:absolute;left:50%;top:calc(50% - 23px + 1.05*clamp(20px,2.75vw,48px) + 16px);transform:translateX(-50%);z-index:2;display:inline-block;
+#tagCta{position:absolute;left:50%;top:calc(50% - 23px + 1.05*var(--endF) + 26px);transform:translateX(-50%);z-index:2;display:inline-block;
   padding:8px 11px;font-size:12px;white-space:nowrap;--cta-line:hsl(200 25% 55%);--cta-line-hi:hsl(200 25% 55%);color:var(--cta-line);transition:opacity .6s ease,box-shadow .5s cubic-bezier(.45,0,.35,1)}
 #tagCta.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
 #tagCta:hover,#tagCta:focus-visible{background:var(--cta-fill);box-shadow:0 0 8px 1px var(--cta-glow)}
 #tagCta .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}
-#home.alt #tagCta{top:calc(50% - 19px + 1.05*clamp(20px,2.75vw,48px) + 16px);font-size:9.8px;padding:6.55px 9px;border-radius:4.9px}
+#home.alt #tagCta{top:calc(50% - 19px + 1.05*var(--endF) + 26px);font-size:9.8px;padding:6.55px 9px;border-radius:4.9px}
 #home.alt #tagCta .btn-line rect{stroke-width:1.1;x:.55px;y:.55px;width:calc(100% - 1.1px);height:calc(100% - 1.1px);rx:4.35px}
 /* the game's finale: while the title scrambles into the middle and flashes, everything else is dimmed behind it by a veil
    of page background (#tagVeil, made by script.js, tagFinale), so the letters read clearly over the pieces; the middle
@@ -570,3 +570,64 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* all three About divider lines (under the title, FOUR PARTS, THE AUTHOR) in the light grey --faint #b3b0aa (--line #9d9b97 was too dark; --brand-grey before that) */
 #home .ab-title::after{background:var(--faint)}
 #home .ab-h{box-shadow:inset 0 -1.5px 0 var(--faint)}
+/* the game-done page: ABOUT, 14 px left of the GET THE BOOK under the title, the pair centered together (script.js sets
+   --taA / --taC, each button's shift from the middle); the same size and outline as that GET THE BOOK, in the STRATEGY
+   piece's orange like the menu's ABOUT (no fill, a narrow orange glow on hover); comes and goes with it */
+#tagHome,#tagPortfolio,#tagAbout{position:absolute;left:50%;top:calc(50% - 23px + 1.05*var(--endF) + 26px);transform:translateX(var(--taA,-50%));z-index:2;display:inline-block;
+  padding:8px 11px;font-size:12px;white-space:nowrap;color:var(--cta-line);transition:opacity .6s ease,box-shadow .5s cubic-bezier(.45,0,.35,1)}
+#tagHome.gone,#tagPortfolio.gone,#tagAbout.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s}
+#tagHome:hover,#tagHome:focus-visible,#tagPortfolio:hover,#tagPortfolio:focus-visible,#tagAbout:hover,#tagAbout:focus-visible{background:var(--cta-fill);box-shadow:0 0 8px 1px var(--cta-glow)}
+#tagHome .btn-line rect,#tagPortfolio .btn-line rect,#tagAbout .btn-line rect{stroke-width:1.35;x:.675px;y:.675px;width:calc(100% - 1.35px);height:calc(100% - 1.35px);rx:5.325px}
+#home.alt #tagHome,#home.alt #tagPortfolio,#home.alt #tagAbout{top:calc(50% - 19px + 1.05*var(--endF) + 26px);font-size:9.8px;padding:6.55px 9px;border-radius:4.9px}
+#home.alt #tagHome .btn-line rect,#home.alt #tagPortfolio .btn-line rect,#home.alt #tagAbout .btn-line rect{stroke-width:1.1;x:.55px;y:.55px;width:calc(100% - 1.1px);height:calc(100% - 1.1px);rx:4.35px}
+#tagCta{transform:translateX(var(--taC,-50%))}
+#tagHome.glow,#tagPortfolio.glow,#tagAbout.glow{animation:tagCtaGlow 1.9s cubic-bezier(.45,0,.35,1) both}   /* glows with the GET THE BOOK beside it (same timing and style, in its own orange: --cta-glow) */
+/* the nav's buttons: HOME red, ABOUT green, PORTFOLIO blue (was ABOUT orange, PORTFOLIO green), everywhere they appear
+   (the top-left menu, the end page's ABOUT, the About page's PORTFOLIO): same button, no fill, outline and text in the color,
+   a narrow glow in it on hover. Red is new (--red); blue is GET THE BOOK's outline blue (--blue) */
+:root{--red:var(--orange);--blue:hsl(200 25% 55%)}   /* "red" = the STRATEGY piece's color, #c8693a (a separate #b8504a was tried) */
+.side-cta.cta-red{--cta-fill:transparent;--cta-line:var(--red);--cta-fill-hi:transparent;--cta-line-hi:var(--red);--cta-glow:color-mix(in srgb,var(--red) 45%,transparent)}
+.side-cta.cta-blue{--cta-fill:transparent;--cta-line:var(--blue);--cta-fill-hi:transparent;--cta-line-hi:var(--blue);--cta-glow:color-mix(in srgb,var(--blue) 45%,transparent)}
+#home .burger-menu .side-cta.cta-red,#home .burger-menu .side-cta.cta-blue{--cta-line:var(--cta-c);--cta-line-hi:var(--cta-c);background:var(--bg);color:var(--cta-c)}
+#home .side-cta.cta-red{--cta-c:var(--red)}#home .side-cta.cta-blue{--cta-c:var(--blue)}
+#home .burger-menu .side-cta.cta-red:hover,#home .burger-menu .side-cta.cta-red:focus-visible,#home .burger-menu .side-cta.cta-blue:hover,#home .burger-menu .side-cta.cta-blue:focus-visible{background:var(--bg)}
+/* the About fly-in (script.js, aboutFly): a canvas over everything while the pieces come together and the view flies in */
+.ab-fly{position:fixed;inset:0;width:100%;height:100%;z-index:100;pointer-events:auto}
+/* About page, THE AUTHOR: PORTFOLIO and GET THE BOOK side by side to the right of the text, 14 px apart (GET THE BOOK moved
+   here from the bottom right, which is hidden on this page); PORTFOLIO in the VISUALS piece's yellow (outline #d9bb4f, text
+   its darker #c2a434, like the piece's text); GET THE BOOK as at the bottom right (blue, light blue fill) */
+#home .ab-btns{display:flex;gap:14px;flex:none}
+#home .side-cta.cta-yellow{--cta-fill:transparent;--cta-line:var(--yellow);--cta-fill-hi:transparent;--cta-line-hi:var(--yellow);--cta-glow:color-mix(in srgb,var(--yellow) 55%,transparent);color:var(--yellow-ink)}
+#home .ab-author .side-cta.ab-get{--cta-line:hsl(200 25% 55%);--cta-line-hi:hsl(200 25% 55%);color:var(--cta-line);background:var(--cta-fill)}
+#home .ab-author .side-cta.ab-get:hover,#home .ab-author .side-cta.ab-get:focus-visible{background:var(--cta-fill)}
+#home.about-on #zoomCta{display:none!important}
+@media (max-width:699.98px){#home .ab-btns{gap:10px}}
+#home .burger-menu .side-cta.cta-yellow{--cta-line:var(--yellow);--cta-line-hi:var(--yellow);background:var(--bg);color:var(--yellow-ink)}   /* the menu's PORTFOLIO: yellow too (was blue) */
+#home .burger-menu .side-cta.cta-yellow:hover,#home .burger-menu .side-cta.cta-yellow:focus-visible{background:var(--bg)}
+/* GET THE BOOK, everywhere (bottom right, the end page, the About page, and the hidden bottom-left / sidebar ones): the
+   APPLICATION piece's purples (outline and text #8b6fa8, filled with the page background (a #f6eaf3 fill was tried), a purple glow on hover and in its one-time glows); was blue */
+#zoomCta,#tagCta,#home .ab-author .side-cta.ab-get,#corner .side-cta:not(.cta-orange):not(.cta-green),.side-foot .side-cta{
+  --cta-fill:var(--bg);--cta-fill-hi:var(--bg);--cta-line:var(--purple);--cta-line-hi:var(--purple);
+  --cta-glow:color-mix(in srgb,var(--purple) 45%,transparent);color:var(--purple)}
+#tagHome{transform:translateX(var(--taH,-50%))}   /* the end page's HOME, first of the three (its shift from the middle, set by script.js) */
+#tagPortfolio{transform:translateX(var(--taP,-50%))}   /* the end page's PORTFOLIO, third of the four */
+#home.alt #tagAbout,#home.alt #tagPortfolio{display:none!important}   /* smaller screens: the end page shows only HOME and GET THE BOOK */
+/* wide screens: no top-left nav on the end page (its buttons are under the title there); #home.free is set by script.js */
+#home.free:not(.alt) .alt-bar{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+/* the end page's title size (--endF; the buttons under it are placed from it): on wide screens it shrinks less as the window
+   narrows (20 px + 1.4vw, 28-48 px; was 2.75vw, like the tagline: about 34 px instead of 28 at 1024 px wide); smaller screens unchanged */
+#home{--endF:clamp(20px,2.75vw,48px)}
+#home.free:not(.alt){--endF:48px}   /* wide screens: 48 px at every width (it shrank with the window before) */
+#home.free.alt{--endF:clamp(20px,calc((100vw - 48px) / 7.8 * .6),30px)}   /* smaller screens: about 26 px on a phone, at most 30 px (32 px and the full width, ~44 px, were tried); the buttons follow the line */
+#home.free .tag-head.mid{font-size:var(--endF)}
+/* wide screens: the end page's four buttons are scaled down together so the row is exactly as wide as the [DIS]ASSEMBLY line
+   (--taK, set by script.js; scaled from each button's top-left corner, so the gap under the title stays) */
+#home.free #tagHome{transform:translateX(var(--taH,-50%)) scale(var(--taK,1))}
+#home.free #tagAbout{transform:translateX(var(--taA,-50%)) scale(var(--taK,1))}
+#home.free #tagPortfolio{transform:translateX(var(--taP,-50%)) scale(var(--taK,1))}
+#home.free #tagCta{transform:translateX(var(--taC,-50%)) scale(var(--taK,1))}
+#home.free #tagHome,#home.free #tagAbout,#home.free #tagPortfolio,#home.free #tagCta{transform-origin:0 0}
+#home.free .bottom-fade{opacity:0!important;visibility:hidden!important}   /* no feather at the bottom on the end page (any screen size) */
+/* the lead paragraph at the same size as the author text (14 px; 13 px under 700 px wide), was 16 px */
+#home .about .ab-lead{font-size:14px}
+@media (max-width:699.98px){#home .about .ab-lead{font-size:13px}}

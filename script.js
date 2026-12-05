@@ -164,6 +164,10 @@ const Hero = (()=>{
     if(o[0]==="M")ctx.moveTo(o[1],o[2]);else if(o[0]==="L")ctx.lineTo(o[1],o[2]);
     else if(o[0]==="Q")ctx.quadraticCurveTo(o[1],o[2],o[3],o[4]);else ctx.arc(0,0,R,o[1],o[2])}
     ctx.closePath()};
+  const traceOn=c=>{c.beginPath();for(const o of ops){   // (the same outline on another canvas: the About fly-in)
+    if(o[0]==="M")c.moveTo(o[1],o[2]);else if(o[0]==="L")c.lineTo(o[1],o[2]);
+    else if(o[0]==="Q")c.quadraticCurveTo(o[1],o[2],o[3],o[4]);else c.arc(0,0,R,o[1],o[2])}
+    c.closePath()};
 
   // id = chapter key in CHAPTERS; order = position in the tower (0 = top)
   const pieces=[
@@ -280,6 +284,8 @@ const Hero = (()=>{
   const SWING=20,SWING_T=.9,SWING_BACK=1.1;   // px: how far the pieces swing on to the right as the sidebar comes to rest; s: the push out; s: the glide back
   const BOX_SWING=1.15,BOX_SWING_LAG=180;
   const SWAY_TAIL=700;   // ms the fall's sway carries on past the landing, dying away while the idle drift swells in (was 250)
+  const SWAY_LEAD=300;   // ms before its landing that a falling piece starts to sway: it floats down straight and only swings once it's nearly in its spot (it used to sway through the whole fall)
+  const SWAY_PER=2600,SWAY_AMP=.45;   // the landing sway's rhythm (ms per cycle) and its strength (share of DROP_SWAY)
   const DROP_SWAY={x:9,y:1.5,r:2.2};   // (side to side was 16 px: too much; up and down was 5 px: the bob reversing against the fall looked like the piece hitting something)   // how far pieces sway while floating down into the tower: px across, px up/down, degrees
   const ALT_FLOAT=.4;   // alternate look (names on the pieces): the pieces' idle drift is 40% of the usual
   const PIECE_FLOAT_X=2.5;   // the pieces drift further left/right than the boxes: 2.5x FLOAT.x (about ±7.5 px)
@@ -336,7 +342,11 @@ const Hero = (()=>{
   const backP=now=>leaving&&leaving.back?eIO(prog(now,leaving.back.at+BACK_TXT*.5,BACK_D)):0;   // 0..1: zooming back out
   const backTxt=now=>leaving&&leaving.back?1-eIO(prog(now,leaving.back.at,BACK_TXT)):1;   // the text and button fading
   const NAV_OUT=400;   // a click: how long the top-left nav + tagline take to fade out (from the click)
-  const zoomBack=()=>{if(leaving&&!FLY_THROUGH&&!leaving.back&&!leaving.pend&&zoomedIn())leaving.back={at:performance.now()}};
+  const zoomBack=()=>{if(leaving&&!FLY_THROUGH&&!leaving.back&&!leaving.pend&&zoomedIn()){leaving.back={at:performance.now()};
+    // the next chapter's line stays still while it brightens, and its sequence starts from the beginning right as it unlocks
+    // (when the zoom back out ends); shifting it only at that moment made its dot jump back to the start
+    if(GAME&&!gameFree&&gameAt<ORDER.length-1){const np=pieces.find(q=>q.id===ORDER[gameAt+1]);
+      if(np){shiftSeed=np.order*5+1;blinkShift=swayClk+BACK_TXT*.5+BACK_D-T.blinkAt-np.order*.1*BLINK.period*1000}}}};
   // a click (or Esc) only sends the piece back once it has turned flat and the zoom in has finished (reversing mid-move made it glitch)
   const zoomedIn=()=>{const p=pieces.find(q=>q.id===leaving.id);return performance.now()>=leaving.at+BACK_D&&(!p||p.h>.97)};
   const LEAVE_FADE=450;   // ms: how long everything but the clicked piece takes to fade out
@@ -367,7 +377,9 @@ const Hero = (()=>{
   // (during a rewind it isn't wound back along the timeline: it fades out in real time, like the drift)
   const blinkOn=t=>reduce?0:rewind?eIO(prog(rewind.clk0,T.blinkAt,250))*(1-eIO(clamp((performance.now()-rewind.at)/RW_FLOAT))):eIO(prog(t,T.blinkAt,250));
   // (clocked from T.blinkAt, so the first swell leaves each piece right away, top line first, each a touch after the one above)
-  const blinkPos=seed=>{const x=(swayClk-T.blinkAt)/1000/BLINK.period-(seed-1)/5*.1;if(x<0)return -1;
+  let blinkShift=0,shiftSeed=-1;   // ms: moves the blink's clock for one line (shiftSeed) so the next chapter's sequence starts from its beginning just as it unlocks
+  const bShift=seed=>seed===shiftSeed?blinkShift:0;
+  const blinkPos=seed=>{const x=(swayClk-T.blinkAt-bShift(seed))/1000/BLINK.period-(seed-1)/5*.1;if(x<0)return -1;
     const m=Math.max(BLINK.width,BLINK.glowUp,BLINK.glowIn+BLINK.glow);return (x%1)*(1+2*m)-m};   // (the run starts and ends far enough past the line's ends for the glows to fade in and out fully)   // (-1: this line's first swell hasn't left yet)   // where the swell is (0 = start, 1 = end)
   // how much the swell is "arriving" at the end of the line right now (0–1): lights up the caption box's outline
   const blinkEnd=(seed,t)=>{const d=blinkPos(seed)-1;return blinkOn(t)*(d<0?0:d<BLINK.glowIn?eGlow(d/BLINK.glowIn):eIO(Math.max(0,1-(d-BLINK.glowIn)/BLINK.glow)))};   // (the box: it starts lighting up as the swell reaches the line's last dot and eases in softly over BLINK.glowIn, then fades out gradually, BLINK.glow)   // seconds per pass, how many of the dots swell at once (share of the line), how much they grow
@@ -492,13 +504,13 @@ const Hero = (()=>{
   // its own rhythm and direction, swelling in the middle of its fall and gone by the time it settles (DROP_SWAY);
   // it only starts once that piece has come apart from the others (the stage after its own, when the pieces below it
   // let go of it; the last two at the last stage), not while it's still floating down joined to them (it used to start for all at once)
-  function dropSway(p,t){const a=T.expl+T.split+T.stage(Math.min(p.order+1,3)),b=T.expl+T.split+T.stage(p.order)+T.dropD,f=clamp((t-a)/(b-a+(rewind&&!rewind.v0?0:SWAY_TAIL)));   // (rewinding from rest: no tail past the landing, so a piece doesn't sway before it lifts; the sway swells as it rises)
+  function dropSway(p,t){const b=T.expl+T.split+T.stage(p.order)+T.dropD,a=Math.max(T.expl+T.split+T.stage(Math.min(p.order+1,3)),b-SWAY_LEAD),f=clamp((t-a)/(b-a+(rewind&&!rewind.v0?0:SWAY_TAIL)));   // (the sway runs from SWAY_LEAD before the landing to SWAY_TAIL after it)   // (rewinding from rest: no tail past the landing, so a piece doesn't sway before it lifts; the sway swells as it rises)
     if(f<=0||f>=1)return {x:0,y:0,r:0};
     // (how strong it is follows the piece's place in its fall; its side-to-side rhythm runs on real time (swayClk), so it
     // keeps going forward instead of playing backwards during a rewind)
     const fs=Math.min(p.order+1,3),sep=Math.abs(T.Z[fs]-T.Z[fs-1])*splitDown(prog(t,T.expl+T.split+T.stage(fs),T.dropD)),   // how far it has come apart from the piece it split from
-      env=Math.sin(Math.PI*f)**1.5*eIO(clamp((sep-H)/H)),sd=p.order*2.37+1.1,   // (no sway until it has dropped one piece thickness clear of that piece, then it swells in over the next thickness, so it never sways into it)
-      q=(swayClk-a)/(b-a+SWAY_TAIL)*Math.PI*2;
+      env=SWAY_AMP*Math.sin(Math.PI*f)**1.5*eIO(clamp((sep-H)/H)),sd=p.order*2.37+1.1,   // (no sway until it has dropped one piece thickness clear of that piece, then it swells in over the next thickness, so it never sways into it)
+      q=(swayClk-a)/SWAY_PER*Math.PI*2;   // (a fixed, slow rhythm: squeezed into the short window near the landing, it wobbled too fast)
     return {x:DROP_SWAY.x*env*Math.sin(q*(1.1+.25*Math.sin(sd))+sd),y:DROP_SWAY.y*env*Math.sin(q*(1.6+.3*Math.cos(sd))+sd*1.7),
       r:DROP_SWAY.r*env*Math.sin(q*(.9+.2*Math.cos(sd*1.3))+sd*.6)}}
   function pieceState(p,i,t){
@@ -544,6 +556,7 @@ const Hero = (()=>{
   // Progress isn't kept: a reload starts from the first chapter again. GAME = false turns it all off.
   const SEAM_MID=0;   // the hole in the middle of the closed 3D circle (units): no walls are drawn showing through it (see the piece drawing in frame()); 0 = off: the middle shows its walls as they are (17 cleared it to the page background; undone)
   const ARROW={gap:2,len:26,head:11,w:4.2,round:.5,h:10,per:1100,alt:.75};   // the arrow above the chapter to open (px; per in ms)
+  const ABFLY={stag:70,inD:1000,turn:45,hold:150,outD:900,size:1.06,hole:20,lw:1.8};   // the About transition: ms between the pieces, each one's turn in, how far it turns (degrees, an eighth of a turn), the pause once closed, each one's turn back out, the closed circle's radius (share of half the screen's diagonal: past the corners, so it covers the screen), the filled gap in the middle (units), outline px
   const GAME=true,LOCK_A=.35,GLOW_PER=2200,GLOW_BLUR=8,GLOW_SPREAD=1.5,GLOW_A=1,GLOW_PASSES=2,GLOW_UP=.3,GLOW_TOP=.5,GAME_REPLAY=0;   // GLOW_*: the glow on the chapter to open (ms per pulse, blur at the peak in px, solid spread in px, strength at the peak)
   let gameAt=0;   // which chapter (index in ORDER) can be opened now
   let gameFree=false,freeNext=false;   // gameFree: the game is done (all four opened): every chapter can be opened, none dimmed, no glow, until the wordmark resets it
@@ -1104,7 +1117,10 @@ const Hero = (()=>{
       // size, line width, the bounce's height and period (ms); alt: its size on smaller screens. (Three carets beside the
       // piece, flashing toward it, came before.)
       {const ap=GAME&&!gameFree&&!freeLay?pieces.find(q=>ORDER.indexOf(q.id)===gameAt):null;
-        if(ap&&ap.bb&&(ap.gk||0)>.01){const A=ARROW,k=narrow?A.alt:1,u=reduce?0:(now%A.per)/A.per,bo=Math.abs(Math.sin(Math.PI*u))**1.4;   // the bounce: up and back down, softly at the top
+        if(ap&&ap.bb&&(ap.gk||0)>.01){const A=ARROW,k=narrow?A.alt:1,bm=Math.max(BLINK.width,BLINK.glowUp,BLINK.glowIn+BLINK.glow),
+            bv=(swayClk-T.blinkAt-bShift(ap.order*5+1))/1000/BLINK.period-(ap.order*5)/5*.1-bm/(1+2*bm),   // (the blink's clock, 0 at each of the piece's glow peaks)
+            u=reduce?0:(((bv*2)%1)+1)%1,   // two bounces per glow: one landing as the piece glows brightest, one halfway to the next (it bounced every ARROW.per ms on its own)
+           bo=Math.abs(Math.sin(Math.PI*u))**1.4;   // the bounce: up and back down, softly at the top
           const x=ap.bb.cx,tip=ap.bb.cy-(A.gap+A.h*bo)*k,top=tip-A.len*k,hs=A.head*k;
           ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=ap.gk*(1-eOut(clamp((ap.h||0)*5)));ctx.strokeStyle=ap.stroke;   // (fades out right as the piece is hovered: gone by a fifth of its turn to flat)
           ctx.lineWidth=narrow?A.w*9/11:A.w;ctx.lineCap="round";ctx.lineJoin="round";
@@ -1245,12 +1261,18 @@ const Hero = (()=>{
 
   const skipEl=document.getElementById("skipGame");
   const tagCta=document.getElementById("tagCta"),tagHeadEl=document.getElementById("tagHead");
+  const tagAbout=document.getElementById("tagAbout");   // the game-done page: ABOUT, left of that GET THE BOOK
+  const tagHome=document.getElementById("tagHome");   // and HOME, first of the three
+  const tagPortfolio=document.getElementById("tagPortfolio");   // and PORTFOLIO, after ABOUT
   const tagCountEl=document.getElementById("tagCount");const COUNT_GAP=1;let inkL=null;   // the game's counter under the tagline (01/04 ... 04/04)   // GET THE BOOK under the tagline, once the game is done
   const RESTART_OUT=450;   // ms: the home page fades out before the title sequence starts again (restart())
   const replayBtn=document.getElementById("replay"),cornerEl=document.getElementById("corner"),topLogoEl=document.getElementById("topLogo"),burgerEl=document.getElementById("burger"),homeEl=document.getElementById("home");
   function show(intro){
-    leaving=null;rewind=null;openMode=false;openAt=0;lapDone=false;pieces.forEach(p=>{p.h=0;p.hv=0;p.focus=false;p.menuHov=false});
+    leaving=null;rewind=null;openMode=false;openAt=0;lapDone=false;blinkShift=0;shiftSeed=-1;pieces.forEach(p=>{p.h=0;p.hv=0;p.focus=false;p.menuHov=false;p.gk=0;p.dk=0});   // (gk, dk: the active chapter's glow + arrow and the locked ones' dimming start from nothing, as on the first load; left at full from before, the arrow showed during the circle)
     fromCircle=!intro;
+    // the tagline and counter hide at once (no fade): coming from the About page, where they were switched off, they'd otherwise
+    // show for a moment before the first frame hides them again
+    for(const id of ["tagHead","tagCount"]){const el=document.getElementById(id);if(el){el.style.transition="none";el.classList.add("gone");void el.offsetWidth;el.style.transition=""}}
     start=performance.now()-(intro?0:T.lock-T.circleHold);lastNow=performance.now();
     // back from a chapter via its logo: first the circle grows out of the logo's spot (LOGO_IN ms), then carries on
     lf=null;if(!intro&&logoFrom&&!reduce){lf={r:logoFrom,at:performance.now()};start+=LOGO_IN}
@@ -1351,6 +1373,9 @@ const Hero = (()=>{
     if(tagCta){const off=!freeLay||t<navAt;tagCta.classList.toggle("gone",off);tagCta.style.opacity=navOut?1-navOut:"";tagCta.style.transition=navOut?"none":"";
       if(!off&&freeLay&&!rewind&&!reduce&&t<freeT0()+GRID_IN){const b=tagCta.getBoundingClientRect(),d=Math.hypot(b.left+b.width/2-innerWidth/2,b.top+b.height/2-innerHeight/2)/(Math.hypot(innerWidth,innerHeight)/2);tagCta.style.opacity=clamp((eReveal(prog(t,freeT0(),GRID_IN))*(1+REV_EDGE)-d)/REV_EDGE);tagCta.style.transition="none"}   // (shows with the rest of the page, from the middle out)   // (fades with the tagline on a click)
       }   // (its place is set in style.css: 16 px under the title, centered)
+    homeEl.classList.toggle("free",!!freeLay);   // (the end page: wide screens hide the top-left nav, style.css)
+    if(freeLay&&window.tagBtnPlace)window.tagBtnPlace();
+    for(const b of [tagAbout,tagHome,tagPortfolio])if(b){b.classList.toggle("gone",tagCta.classList.contains("gone"));b.style.opacity=tagCta.style.opacity;b.style.transition=tagCta.style.transition}   // HOME and ABOUT, left of it: come, go and fade in with it
     if(skipEl){const off=!GAME||gameFree||gameEnding||t<navAt||!!rewind;skipEl.classList.toggle("gone",off);skipEl.style.opacity=navOut?1-navOut:"";   // SKIP TO END: only while the game is being played; fades with the nav on a click
       if(!off&&zoomCta)skipEl.style.right=(homeEl.clientWidth-zoomCta.offsetLeft+14)+"px"}   // (14 px left of GET THE BOOK)
     // the game-done page shows from the middle out (like its pattern and the grid): the nav's corner pieces fade in as the
@@ -1450,6 +1475,35 @@ const Hero = (()=>{
         show(true);setOpen(!isNarrow(),false);
         requestAnimationFrame(()=>homeEl.classList.remove("restarting"))},RESTART_OUT)},
     hide(){running=false;cancelAnimationFrame(raf)},
+    done(){return gameFree||freeLay||gameEnding},   // the game is finished (its end page is showing, or on its way)
+    // opening the About page from the home page: the four pieces spin in from the four sides of the screen and close in the
+    // middle, then the view flies in until the closed circle covers the whole screen; there the About page takes over
+    // underneath (onCover) and the pieces fade away to show it (ABFLY: ms and sizes; drawn on a canvas over everything)
+    aboutFly(onCover){if(reduce||document.querySelector(".ab-fly")){onCover();return}
+      const A=ABFLY,c=document.createElement("canvas");c.className="ab-fly";c.setAttribute("aria-hidden","true");document.body.appendChild(c);
+      const x=c.getContext("2d"),r=Math.min(2,devicePixelRatio||1),Wv=innerWidth,Hv=innerHeight;c.width=Math.round(Wv*r);c.height=Math.round(Hv*r);
+      const S=Math.hypot(Wv,Hv)/2/R*A.size,t0=performance.now(),far=Math.hypot(Wv,Hv)/2+R*S*.15,
+        order=["application","strategy","language","visuals"],ps=order.map(id=>pieces.find(p=>p.id===id)),
+        closeAt=A.stag*3+A.inD,outAt=closeAt+A.hold,endAt=outAt+A.stag*3+A.outD,
+        eAwayO=bez(.6,0,.7,.65),lw=A.lw*Math.max(1,S/(Math.min(Wv,Hv)*.3/R));
+      let covered=false;
+      const step=now=>{const t=now-t0;x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,Wv,Hv);
+        if(t>=closeAt&&!covered){covered=true;onCover()}   // closed, covering the screen: the About page opens underneath
+        let allIn=true;
+        ps.forEach((p,i)=>{const ui=clamp((t-i*A.stag)/A.inD),uo=clamp((t-outAt-i*A.stag)/A.outD);if(ui<=0)return;
+          // in: from just past the screen's edge on its diagonal, turning an eighth of a turn as it comes; out: the same way back out,
+          // turning on the other way, speeding up as it goes
+          const din=1-eOut(ui),dout=eAwayO(uo),k=din+dout;if(k>.002)allIn=false;
+          const sg=p.dir[0]*p.dir[1]>0?-1:1,rot=(eSoft(ui)<1?(1-eSoft(ui)):0)*A.turn*sg-dout*A.turn*sg,
+            ux=p.dir[0]/Math.SQRT2,uy=p.dir[1]/Math.SQRT2,off=k*far,cx=p.dir[0]*R*.42*S,cy=p.dir[1]*R*.42*S;   // (it turns around its own middle)
+          x.setTransform(r,0,0,r,0,0);x.translate(Wv/2+ux*off+cx,Hv/2+uy*off+cy);x.rotate(rot*Math.PI/180);x.translate(-cx,-cy);x.scale(S,S);x.rotate(p.k*Math.PI/2);
+          traceOn(x);x.fillStyle=p.fill;x.fill();x.lineWidth=lw/S;x.strokeStyle=p.stroke;x.lineJoin="round";x.stroke()});
+        if(allIn){x.setTransform(r,0,0,r,0,0);x.beginPath();x.arc(Wv/2,Hv/2,A.hole*S,0,Math.PI*2);x.fillStyle=ps[0].fill;x.fill()}   // (fills the tiny gap where the four rounded inner corners meet, so nothing shows through while closed)
+        if(t>=endAt){c.remove();return}
+        requestAnimationFrame(step)};
+      requestAnimationFrame(step)},
+    reset(){gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;tagResetDue=false;tagInDone=false;loopClk=0;
+      pieces.forEach(p=>{p.dk=0;p.dk0=0;p.gk=0});if(window.tagReset)window.tagReset()},   // the game back to its start (STRATEGY), without showing anything
     // a chapter is hovered in the sidebar: its piece shows its hover state too
     menuHover(id,on){const p=pieces.find(q=>q.id===id);if(p)p.menuHov=on},
     // a chapter clicked in the sidebar: the same move as clicking its piece (everything else fades, zoom, fly through)
@@ -1578,6 +1632,14 @@ document.querySelectorAll(".top-logo").forEach(a=>a.addEventListener("click",e=>
 // the bottom-left wordmark plays the whole title sequence again, as on page load (Hero.restart())
 document.querySelectorAll(".alt-mark").forEach(a=>a.addEventListener("click",e=>{
   if (current !== "home") return;
+  e.preventDefault(); Hero.restart();
+}));
+// the menu's HOME: back to the original home page with the game starting over from STRATEGY and the title sequence playing
+// again, like the wordmark: on the game's end page (Hero.restart()) and from the About page (reset, then the link home plays
+// the full intro); mid-game on the home page it does nothing
+document.querySelectorAll('.burger-menu a[href="#"], #tagHome').forEach(a=>a.addEventListener("click",e=>{
+  if (current === "about"){ Hero.reset(); playIntro = true; return; }
+  if (current !== "home" || !Hero.done()) return;
   e.preventDefault(); Hero.restart();
 }));
 document.querySelectorAll(".side-logo").forEach(a=>a.addEventListener("click",e=>{
@@ -1879,7 +1941,7 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
     // scramble, then after each round, once [DIS]ASSEMBLY has settled; .glow, tagCtaGlow in style.css)
     const cta = document.getElementById("tagCta"), doneAt = n=>n < 0 ? D0 : D0 + RE_AT[1] + n*RE_EVERY + RE_FIRST + (END[1].length - 1)*RE_STEP;
     let lastE = 0;
-    const glowCta = ()=>{ if (!cta) return; cta.classList.remove("glow"); void cta.offsetWidth; cta.classList.add("glow"); };
+    const glowCta = ()=>{ for (const b of [cta, document.getElementById("tagAbout"), document.getElementById("tagHome"), document.getElementById("tagPortfolio")]){ if (!b) continue; b.classList.remove("glow"); void b.offsetWidth; b.classList.add("glow"); } };   // (ABOUT beside it glows at the same time, in its own orange)
     const render = ()=>{ const e = performance.now() - t0; let k = 0;
       END.forEach((L, li)=>{ const r0 = D0 + RE_AT[li], n = e < r0 ? -1 : Math.floor((e - r0)/RE_EVERY), st = r0 + n*RE_EVERY;
         for (let i = 0; i < L.length; i++, k++){
@@ -1940,8 +2002,10 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
 const AB_NOTCH = {span:1/3, r:12}, AB_PAD = {wide:2, narrow:1};   // AB_PAD: the box's padding in squares (narrow: under 700 px)
 const AB_FRAME = "none";   // "none": no line (the box has a soft clean background instead, style.css); "line": just a vertical line on the grid line left of the content, from the top of the content to its bottom; "tabs": the outlined box with a jigsaw tab on each side (tried first)
 const AB_UP = 4, AB_TITLE_UP = 3;   // squares: everything on the About page moved up AB_UP grid lines, except the title, only AB_TITLE_UP
-const AB_SEC_UP = [1, 2];   // squares: each section (FOUR PARTS, THE AUTHOR) moved up this much further than the content above it
+const AB_SEC_UP = [1, 6];   // squares: each section (THE FOUR CHAPTERS, THE AUTHOR) moved up this much further than the content above it
+const AB_SEC_PLUS = [0, 1];   // squares: then moved back down this many (THE AUTHOR: one square below the tightest spot allowed under the chapter names)
 const AB_NOGRID = 700;   // px: narrower than this, the About page has no grid (and nothing is lined up to one)
+const AB_LIST_UP = 1;   // squares: the chapter list (and THE AUTHOR below it) moved up this much closer to THE FOUR CHAPTERS' line
 const AB_MID = {w:1400, up:1};   // narrower than w px: everything a further `up` squares higher (and the chapter descriptions are left out, style.css)
                             // (the gap above it that much shorter; never closer than 12 px to what's above)
                                     // (it sits AB_UP - AB_TITLE_UP lower in the box, and the gap under it is that much shorter)
@@ -1986,7 +2050,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     fitSidebar();const g=GRIDINFO.g,oy=GRIDINFO.oy||0,Wv=about.clientWidth,Hv=about.clientHeight;
     scroll();
     if(noGrid()){   // no grid: undo every adjustment, back to the plain layout from style.css
-      for(const el of [box,...box.querySelectorAll(".ab-title,.ab-lead,.ab-sec,.ab-parts li,.ab-author,.ab-author p,.ab-author .side-cta")])
+      for(const el of [box,...box.querySelectorAll(".ab-title,.ab-lead,.ab-sec,.ab-parts li,.ab-author,.ab-author p,.ab-author .ab-btns")])
         for(const k of ["width","maxWidth","marginLeft","marginRight","marginTop","marginBottom","padding","paddingTop","paddingBottom","lineHeight","translate"])el.style[k]="";
       draw();return}
     const top0=about.getBoundingClientRect().top,
@@ -1996,7 +2060,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
       near=y=>{const j=Math.round((y-oy)/GS());return [lineY(j-1),lineY(j),lineY(j+1)].reduce((a,b)=>Math.abs(b-y)<Math.abs(a-y)?b:a)};
     // the box: whole squares wide (at most 656 px, 24 px clear of the screen's sides), left edge on a grid line, centered as near as the grid allows
     const P=(Wv>=700?AB_PAD.wide:AB_PAD.narrow),n=Math.max(2*P+4,Math.floor(Math.min(656,Wv-48)/g)),k=Math.round((Wv/g-n)/2);
-    const sec=[...box.querySelectorAll(".ab-sec")],lis=[...box.querySelectorAll(".ab-parts li")],btn=box.querySelector(".ab-author .side-cta");
+    const sec=[...box.querySelectorAll(".ab-sec")],lis=[...box.querySelectorAll(".ab-parts li")],btn=box.querySelector(".ab-author .ab-btns");   // (PORTFOLIO + GET THE BOOK, moved together)
     Object.assign(box.style,{width:n*g+"px",maxWidth:"none",marginLeft:k*g+"px",marginRight:"0",padding:P*g+"px",
       marginTop:next(Math.min(180,Math.max(120,Hv*.18))-(AB_UP+(Wv<AB_MID.w?AB_MID.up:0))*g)+"px"});
     sec.forEach(s=>s.style.marginTop="");lis.forEach(l=>l.style.marginTop="");if(btn)btn.style.translate="";
@@ -2014,13 +2078,16 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     // (strictly top to bottom: each snap moves everything below it, so later ones are measured after earlier ones)
     // (each section, and everything after it, AB_SEC_UP[i] squares higher, but never closer than 12 px under what's above it)
     if(ld)ld.style.marginBottom="0";
-    sec.forEach((s,si)=>{const h=s.querySelector(".ab-h");let m=cs(s)-(AB_SEC_UP[si]||0)*g,c;const above=si===0?ld:sec[si-1];
-      const snap=()=>{s.style.marginTop=m+"px";c=B(h)-.75-.5;m+=next(c)-c;s.style.marginTop=m+"px"};snap();
-      if(above)for(let k=0;k<4&&Y(h)-B(above)<12;k++){m+=g;snap()}
+    sec.forEach((s,si)=>{const h=s.querySelector(".ab-h");let m=cs(s)-(AB_SEC_UP[si]||0)*g,c;const above=si===0?ld:sec[si-1],aboveB=()=>{if(si===0)return B(ld);let b=-1e9;for(const e of sec[si-1].querySelectorAll(".nm,.d,p"))if(e.offsetParent)b=Math.max(b,B(e));return b>-1e9?b:B(sec[si-1])};
+      const snap=(f=next)=>{s.style.marginTop=m+"px";c=B(h)-.75-.5;m+=f(c)-c;s.style.marginTop=m+"px"};snap();   // (after a whole-square step, snap to the nearest line: pixel rounding could otherwise push it a line further)
+      if(above)for(let k=0;k<6&&Y(h)-aboveB()<(si===0?12:8);k++){m+=g;snap(near)}
+      if(AB_SEC_PLUS[si]){m+=AB_SEC_PLUS[si]*g;snap(near)}   // (then this many squares lower: a fixed step from wherever the shift and the 8 / 12 px limit left it)   // (measured from the bottom of the text above it, not its padding)
       // the chapter squares (two per row): their top outline onto the next grid line
       const li=[...s.querySelectorAll(".ab-parts li")];
-      for(let i=0;i<li.length;i+=2){const sw=li[i].querySelector(".sw"),c=Y(sw)+.675-.5,dl=next(c)-c;
-        [li[i],li[i+1]].forEach(l=>{if(l)l.style.marginTop=dl+"px"})}});
+      // (the first row, and everything below it, AB_LIST_UP squares higher, but its squares never closer than 6 px under the heading's line)
+      for(let i=0;i<li.length;i+=2){const sw=li[i].querySelector(".sw"),c=Y(sw)+.675-.5;let dl=next(c)-c-(i===0?AB_LIST_UP*g:0);
+        const set=()=>[li[i],li[i+1]].forEach(l=>{if(l)l.style.marginTop=dl+"px"});set();
+        if(i===0)for(let k=0;k<4&&Y(sw)-B(h)<6;k++){dl+=g;set()}}});
     // the author lines: like the lead paragraph, lines one grid square apart and the bottoms of the letters on a grid line
     // (baseline measured with the same invisible marker); the whole row (PORTFOLIO button included) moves to the nearest
     // such position, up or down (down: top padding; up: a negative top margin, which merges with the heading's 16 px)
@@ -2038,3 +2105,27 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
   new ResizeObserver(draw).observe(box);addEventListener("resize",layout);
   if(document.fonts){document.fonts.ready.then(layout);document.fonts.addEventListener("loadingdone",layout)}layout();   // (again whenever a font finishes loading: the text's font, e.g. Jost, may only load once the page shows, and a fallback font's metrics put everything a few px off)
   return layout})();
+
+
+// the game-done page: HOME, ABOUT, PORTFOLIO and GET THE BOOK in a row under the title, 14 px apart, centered together
+// (smaller screens show only HOME and GET THE BOOK: the hidden ones are skipped); each button's shift from the middle of
+// the screen goes on #home as --taH / --taA / --taP / --taC (style.css)
+{const bs=[["tagHome","--taH"],["tagAbout","--taA"],["tagPortfolio","--taP"],["tagCta","--taC"]].map(([id,v])=>[document.getElementById(id),v]).filter(b=>b[0]),home=document.getElementById("home");
+  // wide screens (on the end page): the row is scaled (--taK) to exactly the width of the title's [DIS]ASSEMBLY line
+  const th=document.getElementById("tagHead"),lineW=()=>{if(!th||!th.classList.contains("mid"))return 0;const br=th.querySelector("br");if(!br)return 0;
+    const rg=document.createRange();rg.setStartAfter(br);rg.setEnd(th,th.childNodes.length);return rg.getBoundingClientRect().width};
+  const place=()=>{const on=bs.filter(([b])=>b.offsetWidth>0);if(!on.length)return;const P=on.reduce((s,[b])=>s+b.offsetWidth,0)+14*(on.length-1);
+    const wide=home.classList.contains("free"),T=wide?lineW():0,k=T>0?T/P:1;home.style.setProperty("--taK",k.toFixed(4));
+    let x=-P*k/2;for(const [b,v] of on){home.style.setProperty(v,x.toFixed(2)+"px");x+=(b.offsetWidth+14)*k}};
+  window.tagBtnPlace=place;   // (also run every frame on the end page, script above: the title's size and text settle there)
+  addEventListener("resize",place);document.addEventListener("alt-change",()=>requestAnimationFrame(place));
+  if(document.fonts){document.fonts.ready.then(place);document.fonts.addEventListener("loadingdone",place)}
+  bs.forEach(([b])=>new ResizeObserver(place).observe(b));place()}
+
+// ABOUT pressed on the home page (the menu, or the end page's button): the About transition plays first, then the page opens.
+// Switched off for now (ABOUT_FLY = false: ABOUT just opens the page); set it to true to bring the transition back
+const ABOUT_FLY = false;
+document.querySelectorAll('a[href="#about"]').forEach(a=>a.addEventListener("click",e=>{
+  if (!ABOUT_FLY || current !== "home") return;
+  e.preventDefault(); Hero.aboutFly(()=>{ location.hash = "about"; });
+}));

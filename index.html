@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="preload" href="fonts/ProtoMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=182">
+<link rel="stylesheet" href="style.css?v=203">
 </head>
 <body>
 
@@ -26,7 +26,7 @@
     <main class="ab-main">
       <svg class="ab-frame" aria-hidden="true"><path/></svg>   <!-- its outline, with a jigsaw notch in the middle of each side (drawn by script.js) -->
       <h1 class="ab-title">About<br><span class="ab-dark">the book</span></h1>
-      <p class="ab-lead">Brand <b class="ab-ko">[</b>Dis<b class="ab-kc">]</b>assembly is a beginner’s guide to designing a brand<b class="ab-kp">.</b> It takes a brand apart into the four parts every brand is built from, and shows how to put them back together, one part at a time<b class="ab-kp">.</b></p>
+      <p class="ab-lead">BRAND <b class="ab-ko">[</b>DIS<b class="ab-kc">]</b>ASSEMBLY is a beginner’s guide to designing a brand<b class="ab-kp">.</b> It takes brand design apart into its four major aspects: strategy, language, visuals and application, one chapter each<b class="ab-kp">.</b> Every chapter is built around a major brand, a real example that shows each idea at work and in a system<b class="ab-kp">.</b></p>
       <section class="ab-sec">
         <h2 class="ab-h">THE FOUR CHAPTERS</h2>
         <ol class="ab-parts" id="abParts"></ol>   <!-- filled in by script.js from CHAPTERS -->
@@ -36,7 +36,7 @@
         <!-- the author line on two lines, with the PORTFOLIO button (the top-left menu's) to its right -->
         <div class="ab-author">
           <p>Written and designed by Oleg Yershov<span class="ab-more">,<br>a graphic design student at UMass Lowell</span><b class="ab-kp">.</b></p>   <!-- (.ab-more is left out under 700 px wide) -->
-          <a class="side-cta cta-green lined" href="https://yershovstudio.github.io/design-portfolio/" target="_blank" rel="noopener">PORTFOLIO<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a>
+          <div class="ab-btns"><a class="side-cta cta-yellow lined" href="https://yershovstudio.github.io/design-portfolio/" target="_blank" rel="noopener">PORTFOLIO<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta lined ab-get" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a></div>   <!-- PORTFOLIO (the VISUALS piece's yellow), then GET THE BOOK (moved here from the bottom right on this page) -->
         </div>
       </section>
     </main>
@@ -69,13 +69,17 @@
   <div class="alt-bar gone" id="altBar">
     <svg class="bar-line" aria-hidden="true"><rect/></svg>
     <div class="bar-clip"><button class="alt-logo" id="altLogo" type="button" aria-controls="burgerMenu" aria-expanded="false" aria-label="Menu"><svg class="mini" width="26" height="26" viewBox="-500 -500 1000 1000" aria-hidden="true"></svg><svg class="logo-caret" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 5.5 L5.8 8.9 Q8 11.4 10.2 8.9 L13.5 5.5"/></svg></button>
-    <nav class="burger-menu" id="burgerMenu" aria-label="Menu"><a class="side-cta cta-orange lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><!-- POSTER (removed for now; uncomment to bring it back): <a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a> --><a class="side-cta cta-green lined" href="https://yershovstudio.github.io/design-portfolio/" target="_blank" rel="noopener">PORTFOLIO<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><!-- GET THE BOOK (replaced by PORTFOLIO; it's always bottom right): <a class="side-cta lined" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a> --></nav></div>
+    <nav class="burger-menu" id="burgerMenu" aria-label="Menu"><a class="side-cta cta-red lined" href="#">HOME<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><a class="side-cta cta-green lined" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><!-- POSTER (removed for now; uncomment to bring it back): <a class="side-cta cta-green lined" href="#poster">POSTER<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a> --><a class="side-cta cta-yellow lined" href="https://yershovstudio.github.io/design-portfolio/" target="_blank" rel="noopener">PORTFOLIO<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a><!-- GET THE BOOK (replaced by PORTFOLIO; it's always bottom right): <a class="side-cta lined" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a> --></nav></div>
   </div>
   <!-- top left, under the circle: the book's tagline as a header, on two lines -->
   <p class="tag-head gone" id="tagHead">Four parts<b class="kp">.</b><br><span class="tag-dark">One brand<b class="kp">.</b></span></p>
   <!-- top left, under the tagline: the game's counter (01/04 ... 04/04, set by script.js) -->
   <p class="tag-count gone" id="tagCount" aria-live="polite">00/04</p>
   <!-- top left, under the tagline once the game is done (BRAND / [DIS]ASSEMBLY): GET THE BOOK -->
+  <!-- the game-done page: HOME, ABOUT, PORTFOLIO and GET THE BOOK in a row under the title (centered together; placed by script.js; smaller screens: only HOME and GET THE BOOK) -->
+  <a class="side-cta cta-red lined tag-cta gone" id="tagHome" href="#">HOME<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a>
+  <a class="side-cta cta-green lined tag-cta gone" id="tagAbout" href="#about">ABOUT<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a>
+  <a class="side-cta cta-yellow lined tag-cta gone" id="tagPortfolio" href="https://yershovstudio.github.io/design-portfolio/" target="_blank" rel="noopener">PORTFOLIO<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a>
   <a class="side-cta lined tag-cta gone" id="tagCta" href="#get">GET THE BOOK<svg class="btn-line" aria-hidden="true"><rect class="ln" pathLength="100"/></svg></a>
   <a class="alt-mark gone" id="altMark" href="#" aria-label="Brand [Dis]assembly, replay"><span>BRAND <b class="br-o">[</b>DIS<b class="br-c">]</b>ASSEMBLY</span></a>
   <!-- bottom left, under the wordmark: copyright -->
@@ -146,6 +150,6 @@
 </div>
 
 <script src="fonts/proto-mono-regular-paths.js?v=2"></script>
-<script src="script.js?v=469"></script>
+<script src="script.js?v=497"></script>
 </body>
 </html>
