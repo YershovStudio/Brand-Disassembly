@@ -2142,7 +2142,9 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
 //   squares long (about AB_NOTCH.span of its side, centered) and half a square deep, its corners rounded by half its depth;
 //   the box's own corners AB_NOTCH.r
 // Strokes are centered on the grid lines' pixels.
-const AB_NOTCH = {span:1/3, r:12}, AB_PAD = {wide:2, narrow:1};   // AB_PAD: the box's padding in squares (narrow: under 700 px)
+const AB_NOTCH = {span:1/3, r:12}, AB_PAD = {wide:2, narrow:1};
+const AB_TITLE_SQ = [2, 3];   // the About title spans this many grid squares (least, most), capitals' top to last baseline   // AB_PAD: the box's padding in squares (narrow: under 700 px)
+const AB_BODY_CUT = 4;   // px: the lead paragraph's and the author lines' line spacing is this much less than a grid square (it was one square)
 const AB_FRAME = "none";   // "none": no line (the box has a soft clean background instead, style.css); "line": just a vertical line on the grid line left of the content, from the top of the content to its bottom; "tabs": the outlined box with a jigsaw tab on each side (tried first)
 const AB_UP = 4, AB_TITLE_UP = 3;   // squares: everything on the About page moved up AB_UP grid lines, except the title, only AB_TITLE_UP
 const AB_SEC_UP = [1, 6];   // squares: each section (THE FOUR CHAPTERS, THE AUTHOR) moved up this much further than the content above it
@@ -2191,28 +2193,66 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
   about.addEventListener("scroll",scroll,{passive:true});
   // the three sections, each in its own box: 1. the title + lead paragraph, 2. THE FOUR CHAPTERS, 3. THE AUTHOR; dashed and
   // marching like the end page's outline (#tagBox): 1.5 px, 8 px dashes with round ends fitted evenly around, 12 px corners,
-  // no fill. With the grid: the sides one square outside the text column (on grid lines), the top and bottom on the nearest
-  // grid lines at least AB_BOX.pad px clear of the text, and at least AB_BOX.gap squares between two boxes (a section is moved
-  // down by whole squares if needed, so it stays on the grid). Without the grid (under 700 px): AB_BOX.padNo px around the
+  // no fill. With the grid: the content one square inside the outline on all four sides (see boxes()), the outlines on grid
+  // lines, AB_BOX.gap squares apart. Without the grid (under 700 px): AB_BOX.padNo px around the
   // text, the sides on the column's edges (its padding is widened by that much in style.css), AB_BOX.gapNo px apart.
-  const AB_BOX={pad:12,gap:1,padNo:14,gapNo:14,navNo:16,r:12,D:8,march:1350};
+  const AB_BOX={lineMin:8,rowMin:12,gap:1,padNo:14,gapNo:14,navNo:16,r:12,D:8,march:1350};
   // the outline's thickness scales with the window's overall size (its diagonal): 1.5 px at a 1440 x 900 window (AB_SW) and bigger, down to AB_SW.min of that
   const AB_SW={w:1440,h:900,min:.6},abSW=()=>1.5*Math.min(1,Math.max(AB_SW.min,Math.hypot(innerWidth,innerHeight)/Math.hypot(AB_SW.w,AB_SW.h)));window.abSW=abSW;
   let bxEl=null;
   const boxes=(grid,Y,B)=>{if(!bxEl){bxEl=document.createElement("div");bxEl.className="ab-boxes";bxEl.setAttribute("aria-hidden","true");box.prepend(bxEl)}
     const g=GS(),t=box.querySelector(".ab-title"),ld=box.querySelector(".ab-lead"),sec=[...box.querySelectorAll(".ab-sec")];
     const vis=el=>el&&el.offsetParent&&el.getBoundingClientRect().height>0;
-    const bot=(els)=>{let b=-1e9;for(const e of els)if(vis(e))b=Math.max(b,B(e));return b};
-    const blocks=[{top:()=>Y(t),bot:()=>bot([t,ld])}];
-    sec.forEach((s,i)=>{const h=s.querySelector(".ab-h");blocks.push({s,top:()=>Y(h),bot:()=>bot(s.querySelectorAll(".ab-h,.ab-parts .sw,.ab-parts .nm,.ab-parts .d,.ab-author p,.ab-btns a"))})});
-    const prevL=y=>{let j=Math.floor((y-(ABGRID.oy||0))/g)+1;while(lineY(j)>y+1e-6)j--;return lineY(j)},
-      nextL=y=>{let j=Math.ceil((y-(ABGRID.oy||0))/g)-1;while(lineY(j)<y-1e-6)j++;return lineY(j)};
-    const pad=grid?AB_BOX.pad:AB_BOX.padNo,rects=[];let lastB=null;
-    for(const bk of blocks){
-      const edge=()=>grid?prevL(bk.top()-pad):bk.top()-pad;
-      if(bk.s&&lastB!=null){const need=grid?lastB+AB_BOX.gap*g:lastB+AB_BOX.gapNo,y=edge();
-        if(Math.abs(y-need)>.01){const m=parseFloat(getComputedStyle(bk.s).marginTop)||0,dy=grid?Math.round((need-y)/g)*g:need-y;bk.s.style.marginTop=(m+dy)+"px"}}   // (exactly AB_BOX.gap squares between two boxes, always: the section moves up or down by whole squares)
-      const y0=edge(),y1=grid?nextL(bk.bot()+pad):bk.bot()+pad;rects.push([y0,y1]);lastB=y1}
+    // each box's content (its ink: from the capitals of its first line to the baseline of its last text line, or the buttons'
+    // bottom) sits exactly one grid square (no grid: AB_BOX.padNo px) inside the outline on all four sides, like left and
+    // right; the outlines are on grid lines and a whole number of squares tall, exactly AB_BOX.gap squares apart. The content
+    // is moved to fit with CSS translates (off the grid inside; translates don't push anything else around, so the blocks
+    // don't disturb each other): the whole block to its spot, and the part under the title's / heading's line a little
+    // further down by the room left over from rounding the box to whole squares (.ab-shift: the title, lead, sections and
+    // their lists / author rows; everything is measured with them cleared)
+    const AB_CAP=.7,mark=(el,end)=>{const c=end?"ab-mk-e":"ab-mk-s";let m=[...el.children].find(x=>x.classList.contains(c));if(!m){m=document.createElement("span");m.className=c;m.setAttribute("aria-hidden","true");m.style.cssText="display:inline-block;width:0;height:0";end?el.append(m):el.prepend(m)}return Y(m)};   // (permanent markers: inserting and removing one changed the lead's height, its last-line trimming, so what was measured wasn't what showed)
+    const capTop=el=>mark(el,false)-AB_CAP*parseFloat(getComputedStyle(el).fontSize);
+    const inkBot=els=>{let b=-1e9;for(const e of els)if(vis(e))b=Math.max(b,e.matches(".ab-btns a")?B(e):mark(e,true));return b};
+    const tr=(el,y)=>{if(el)el.style.translate=Math.abs(y)>.01?`0 ${y.toFixed(2)}px`:""};
+    const blocks=[{first:t,base:()=>B(t)-parseFloat(getComputedStyle(t).paddingBottom),next:()=>ld&&vis(ld)?capTop(ld):null,bot:()=>inkBot([ld||t]),set:(dy,e)=>{tr(t,dy);tr(ld,dy+e)}}];
+    sec.forEach(s=>{const h=s.querySelector(".ab-h"),inner=s.querySelector(".ab-parts")||s.querySelector(".ab-author");const lis=[...s.querySelectorAll(".ab-parts > li")],r2=lis.slice(2).filter(vis);
+      blocks.push({first:h,base:()=>mark(h,false),next:()=>{let y=1e9;const n=s.querySelector(".ab-parts .nm"),a=s.querySelector(".ab-author p");if(vis(n))y=Math.min(y,capTop(n));const sw=s.querySelector(".ab-parts .sw");if(vis(sw))y=Math.min(y,Y(sw));if(vis(a))y=Math.min(y,capTop(a));for(const e of s.querySelectorAll(".ab-btns a"))if(vis(e))y=Math.min(y,Y(e));return y<1e8?y:null},bot:()=>inkBot(s.querySelectorAll(".ab-parts .nm,.ab-parts .d,.ab-author p,.ab-btns a")),set:(dy,e)=>{tr(s,dy);tr(inner,e)}})});
+    // (THE FOUR CHAPTERS: the second row, VISUALS and APPLICATION, can move up or down on its own, AB_BOX.rowMin px at least
+    // under the first row, so the room at the bottom of the box is exactly one square)
+    blocks.forEach(bk=>{const s=bk.first.closest(".ab-sec");if(!s)return;const lis=[...s.querySelectorAll(".ab-parts > li")].filter(vis);if(lis.length<3)return;
+      const r1=lis.slice(0,2),r2=lis.slice(2);bk.rows={r2,gap:()=>{let b=-1e9,t=1e9;for(const l of r1)for(const e of l.querySelectorAll(".nm,.d"))if(vis(e))b=Math.max(b,mark(e,true));
+        for(const l of r2){const sw=l.querySelector(".sw"),n=l.querySelector(".nm");if(vis(sw))t=Math.min(t,Y(sw));if(vis(n))t=Math.min(t,capTop(n))}return t-b}}});
+    for(const el of [t,ld,...sec,...box.querySelectorAll(".ab-parts,.ab-author,.ab-parts > li,.ab-author .ab-btns")])if(el)el.style.translate="";   // (measured as laid out)
+    // (THE AUTHOR: PORTFOLIO / GET THE BOOK centered on the author text beside them: their middle on the middle between the
+    // capitals of its first line and the baseline of its last)
+    {const ap=box.querySelector(".ab-author p"),bw=box.querySelector(".ab-author .ab-btns"),ba=bw?[...bw.querySelectorAll("a")].filter(vis):[];
+      if(vis(ap)&&ba.length){const tm=(capTop(ap)+mark(ap,true))/2,bm=(Math.min(...ba.map(Y))+Math.max(...ba.map(B)))/2;tr(bw,tm-bm)}}
+    const prevL=y=>{let j=Math.floor((y-(ABGRID.oy||0))/g)+1;while(lineY(j)>y+1e-6)j--;return lineY(j)};
+    const pad=grid?g:AB_BOX.padNo,gap=grid?AB_BOX.gap*g:AB_BOX.gapNo,rects=[];let lastB=null;
+    // (with the grid) the line under the title / heading goes on the first grid line or half-way point between two grid lines
+    // that's at least AB_BOX.lineMin px under the text's baseline, and the content under it moves so it's exactly as far
+    // under the line as the text's baseline is above it; the box's bottom then goes on the first grid line at least one
+    // square under the last text (so the room at the bottom is one square or a little more). Without the grid: the content
+    // one AB_BOX.padNo inside on all sides and the line centered in the gap as laid out.
+    const nextL=y=>{let j=Math.ceil((y-(ABGRID.oy||0))/g)-1;while(lineY(j)<y-1e-6)j++;return lineY(j)},
+      halfL=y=>{let j=Math.floor((y-(ABGRID.oy||0))/g)-1,best=1e9;for(let k=j;k<j+4;k++)for(const v of [lineY(k),(lineY(k)+lineY(k+1))/2])if(v>=y-1e-6&&v<best)best=v;return best};
+    for(const bk of blocks){if(!vis(bk.first))continue;
+      const top=capTop(bk.first),b=bk.bot();if(b<-1e8)continue;
+      const y0=lastB==null?(grid?prevL(top-pad):top-pad):lastB+gap;bk.dy=y0+pad-top;bk.e=0;bk.H=null;
+      const nx=bk.next();if(grid&&nx!=null){const bs=bk.base()+bk.dy;bk.H=halfL(bs+AB_BOX.lineMin);bk.e=(2*bk.H-bs)-(nx+bk.dy)}
+      let y1=grid?nextL(b+bk.dy+bk.e+pad-2):b+bk.dy+pad;bk.set(bk.dy,bk.e);
+      if(grid&&bk.rows){const bb=bk.bot(),L=y1-pad-bb;if(L>.05){const up=g-L,gp=bk.rows.gap();const sh=gp-up>=AB_BOX.rowMin?-up:L;if(sh<0)y1-=g;bk.rows.r2.forEach(l=>tr(l,sh))}}
+      if(grid&&bk===blocks[blocks.length-1]&&bk.first.closest(".ab-sec")&&y1-g-bk.bot()>=AB_BOX.rowMin)y1-=g;   // (the last box, THE AUTHOR: its bottom one square higher wherever AB_BOX.rowMin px still stay under its content)
+      bk.r=[y0,y1];rects.push(bk.r);lastB=y1}
+    // (then checked as drawn and corrected, a few passes: measured once laid out, the result could come out a few px off)
+    for(let pass=0;pass<3;pass++){let worst=0;for(const bk of blocks){if(!bk.r)continue;
+      let d=bk.r[0]+pad-capTop(bk.first);if(Math.abs(d)>.05){bk.dy+=d;bk.set(bk.dy,bk.e);worst=Math.max(worst,Math.abs(d))}
+      if(bk.H!=null){d=(2*bk.H-bk.base())-bk.next();if(Math.abs(d)>.05){bk.e+=d;bk.set(bk.dy,bk.e);worst=Math.max(worst,Math.abs(d))}}}if(worst<.05)break}
+    // the line under the title / each heading: exactly halfway between the text's baseline and the top of the content under it
+    // (its .ab-rule moved inside the title / heading; it used to sit a fixed distance under the text)
+    for(const bk of blocks){if(!bk.r)continue;const ru=bk.first.querySelector(":scope>.ab-rule"),nx=bk.next();if(!ru||nx==null)continue;
+      const mid=(bk.base()+nx)/2,sw=parseFloat(ru.style.height)||1.5;ru.style.bottom="auto";ru.style.top=(mid-Y(bk.first)-sw/2).toFixed(2)+"px"}
+    // each box's content (its ink: from the capitals of its first line to the baseline of its last text line, or the buttons'
     const br=box.getBoundingClientRect(),cs=getComputedStyle(box),cl=parseFloat(cs.paddingLeft),cr=parseFloat(cs.paddingRight),
       ext=grid?g:AB_BOX.padNo,x0=cl-ext,x1=box.clientWidth-cr+ext,by=Y(box),sw=abSW(),{r,D}=AB_BOX;
     let html="";
@@ -2229,8 +2269,8 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     fitSidebar();const g=ABGRID.g,oy=ABGRID.oy||0,Wv=about.clientWidth,Hv=about.clientHeight;
     scroll();
     if(noGrid()){   // no grid: undo every adjustment, back to the plain layout from style.css
-      for(const el of [box,...box.querySelectorAll(".ab-title,.ab-lead,.ab-sec,.ab-parts li,.ab-author,.ab-author p,.ab-author .ab-btns")])
-        for(const k of ["width","maxWidth","marginLeft","marginRight","marginTop","marginBottom","padding","paddingTop","paddingBottom","lineHeight","translate"])el.style[k]="";
+      for(const el of [box,...box.querySelectorAll(".ab-title,.ab-lead,.ab-sec,.ab-parts,.ab-parts li,.ab-parts .d,.ab-author,.ab-author p,.ab-author .ab-btns")])
+        for(const k of ["fontSize","width","maxWidth","marginLeft","marginRight","marginTop","marginBottom","padding","paddingTop","paddingBottom","lineHeight","translate"])el.style[k]="";
       {const t0=about.getBoundingClientRect().top;boxes(false,el=>el.getBoundingClientRect().top-t0+about.scrollTop,el=>el.getBoundingClientRect().bottom-t0+about.scrollTop)}   // (the three section boxes, AB_BOX)
       draw();return}
     const top0=about.getBoundingClientRect().top,
@@ -2243,15 +2283,21 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     const sec=[...box.querySelectorAll(".ab-sec")],lis=[...box.querySelectorAll(".ab-parts li")],btn=box.querySelector(".ab-author .ab-btns");   // (PORTFOLIO + GET THE BOOK, moved together)
     Object.assign(box.style,{width:n*g+"px",maxWidth:"none",marginLeft:k*g+"px",marginRight:"0",padding:P*g+"px",
       marginTop:next(Math.min(180,Math.max(120,Hv*.18))-(AB_UP+(Wv<AB_MID.w?AB_MID.up:0))*g)+"px"});
-    sec.forEach(s=>s.style.marginTop="");lis.forEach(l=>l.style.marginTop="");if(btn)btn.style.translate="";
+    sec.forEach(s=>{s.style.marginTop="";s.style.translate="";const pl=s.querySelector(".ab-parts");if(pl)pl.style.paddingTop=""});lis.forEach(l=>l.style.marginTop="");if(btn)btn.style.translate="";
     const pt=P*g;
     // each line's stroke center onto the center of the next grid line's pixel row (y + .5)
+    // the title "About / the book": sized so it takes up exactly 2 or 3 grid squares from the top of its capitals to its last
+    // baseline (whichever is nearer its CSS size, never more than 3; AB_TITLE_SQ), measured from Proto Mono's capitals
+    {const tt=box.querySelector(".ab-title");tt.style.fontSize="";{const two=!!tt.querySelector("br"),cs=getComputedStyle(tt),f0=parseFloat(cs.fontSize),lr=(parseFloat(cs.lineHeight)||f0*1.1)/f0,
+      mc=document.createElement("canvas").getContext("2d");mc.font=`400 100px "Proto Mono"`;const cr=(mc.measureText("A").actualBoundingBoxAscent||70)/100,
+      n=Math.min(AB_TITLE_SQ[1],Math.max(AB_TITLE_SQ[0],Math.round(f0*(cr+lr)/g)));tt.style.fontSize=(two?n*g/(cr+lr):g/cr).toFixed(3)+"px"}}   // (on one line: its capitals exactly one grid square tall)
     const t=box.querySelector(".ab-title"),tk=AB_UP-AB_TITLE_UP;t.style.marginBottom="";box.style.paddingTop=pt+(next(B(t)-.75-.5)-(B(t)-.75-.5))+tk*g+"px";   // (its line, 1.5 px, centered on a grid line)
     t.style.marginBottom=`calc(var(--abG) - ${tk*g}px)`;   // (a negative margin is fine here: the lead below has no top margin to merge with)
     // the lead paragraph: lines one grid square apart, moved down so each line's letters sit on a grid line (baseline on the
     // line's top edge); the baseline is measured directly with an invisible marker at the start of its first line
     const ld=box.querySelector(".ab-lead");
-    if(ld){ld.style.paddingTop="";ld.style.lineHeight=g+"px";
+    box.querySelectorAll(".ab-parts .d").forEach(d=>d.style.lineHeight=(g-AB_BODY_CUT)+"px");   // (the chapter descriptions: the same line spacing as the lead paragraph)
+    if(ld){ld.style.paddingTop="";ld.style.lineHeight=(g-AB_BODY_CUT)+"px";
       let mk=ld.querySelector(".ab-bl");if(!mk){mk=document.createElement("span");mk.className="ab-bl";mk.setAttribute("aria-hidden","true");ld.prepend(mk)}
       const bl=Y(mk);ld.style.paddingTop=(next(bl)-bl)+"px"}   // (padding, not margin: a top margin would merge with the title's bottom margin and do nothing)
     const cs=s=>parseFloat(getComputedStyle(s).marginTop);
@@ -2265,14 +2311,15 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
       // the chapter squares (two per row): their top outline onto the next grid line
       const li=[...s.querySelectorAll(".ab-parts li")];
       // (the first row, and everything below it, AB_LIST_UP squares higher, but its squares never closer than 6 px under the heading's line)
-      for(let i=0;i<li.length;i+=2){const sw=li[i].querySelector(".sw"),c=Y(sw)+.675-.5;let dl=next(c)-c-(i===0?AB_LIST_UP*g:0);
+      for(let i=0;i<li.length;i+=2){if(i>0){[li[i],li[i+1]].forEach(l=>{if(l)l.style.marginTop=""});continue}   // (only the first row moves; the rows below just follow it at their CSS spacing, off the grid, so they sit closer)
+        const sw=li[i].querySelector(".sw"),c=Y(sw)+.675-.5;let dl=next(c)-c-(i===0?AB_LIST_UP*g:0);
         const set=()=>[li[i],li[i+1]].forEach(l=>{if(l)l.style.marginTop=dl+"px"});set();
         if(i===0)for(let k=0;k<4&&Y(sw)-B(h)<6;k++){dl+=g;set()}}});
     // the author lines: like the lead paragraph, lines one grid square apart and the bottoms of the letters on a grid line
     // (baseline measured with the same invisible marker); the whole row (PORTFOLIO button included) moves to the nearest
     // such position, up or down (down: top padding; up: a negative top margin, which merges with the heading's 16 px)
     const au=box.querySelector(".ab-author"),ap=au&&au.querySelector("p");
-    if(ap){au.style.paddingTop=au.style.marginTop="";ap.style.lineHeight=g+"px";
+    if(ap){au.style.paddingTop=au.style.marginTop="";ap.style.lineHeight=(g-AB_BODY_CUT)+"px";
       let mk=ap.querySelector(".ab-bl");if(!mk){mk=document.createElement("span");mk.className="ab-bl";mk.setAttribute("aria-hidden","true");ap.prepend(mk)}
       const bl=Y(mk),dl=near(bl)-bl;if(dl>=0)au.style.paddingTop=dl+"px";else au.style.marginTop=dl+"px"}
     // the PORTFOLIO button: its bottom outline on the grid line the author text's last line sits on (bottom-aligned with the text;
@@ -2282,8 +2329,14 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     boxes(true,Y,B);   // the three section boxes (AB_BOX), moving a section down whole squares if two boxes would come too close
     // the box's bottom onto a grid line
     const b=B(box);box.style.paddingBottom=pt+(next(b)-b)+"px";
-    sq={n,m:Math.round(box.offsetHeight/g),p:P};draw()};
+    {const ls=box.querySelector(".ab-boxes svg:last-of-type");if(ls)for(let k=0;k<10&&B(box)<B(ls)+pt-.5;k++)box.style.paddingBottom=(parseFloat(box.style.paddingBottom)+g)+"px"}   // (the boxes are moved with translates, which don't make room: whole squares more at the bottom if the last one would come too close to the page's end)
+    sq={n,m:Math.round(box.offsetHeight/g),p:P};draw();if(window.__abSz)window.__abSz()};
   new ResizeObserver(draw).observe(box);addEventListener("resize",layout);
+  // (and again whenever the text blocks change size after a layout, e.g. a font finishing loading changes the lead's line
+  // metrics without a loadingdone event in time; compared with their size right after the last layout, so it doesn't loop)
+  {let sz="";const key=()=>[...box.querySelectorAll(".ab-title,.ab-lead,.ab-sec")].map(e=>e.offsetHeight).join(",");let q=0;
+    const ro=new ResizeObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;const k=key();if(k!==sz){layout();sz=key()}})});
+    box.querySelectorAll(".ab-title,.ab-lead,.ab-sec").forEach(e=>ro.observe(e));window.__abSz=()=>{sz=key()};}
   if(document.fonts){document.fonts.ready.then(layout);document.fonts.addEventListener("loadingdone",layout)}layout();   // (again whenever a font finishes loading: the text's font, e.g. Jost, may only load once the page shows, and a fallback font's metrics put everything a few px off)
   return layout})();
 // the About page's lines (under the title and under each section heading): dashed and marching right like the end page's

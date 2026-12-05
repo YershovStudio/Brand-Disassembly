@@ -706,7 +706,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
    them shows only faintly; behind the text (z-index -1 inside .ab-main, which gets its own stacking layer) */
 #home .ab-main{position:relative;z-index:0}
 #home .ab-boxes{z-index:-1}
-#home .ab-boxes rect{fill:rgb(253 252 247 / .55)}
+#home .ab-boxes rect{fill:var(--bg)}   /* (solid page color: the grid doesn't show behind the three boxes at all; was 55%, like the end page) */
 /* About page: nav pieces that weren't on screen yet fade in with the page's text (same timing as .about.rev); a filter,
    since their opacity is forced to 1 with !important there, which an animation can't override */
 #home .ab-fadein{animation:abNavIn .9s cubic-bezier(.45,0,.35,1) .25s both}
@@ -714,3 +714,8 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 /* the end page: the title, the divider and the buttons moved together inside the dashed outline so the room above and
    below them is the same (--boxShift, set by script.js; the outline stays on the grid lines) */
 #home.free .tag-head.mid,#home.free .tag-rule,#tagCta,#tagHome,#tagPortfolio,#tagAbout{translate:0 var(--boxShift,0px)}
+/* About: the line under "About / the book" sits right under the title (8 px under its baseline, like the section headings'
+   lines under theirs), no longer halfway to the paragraph or on a grid line */
+#home .ab-title{padding-bottom:8px}
+/* About: "About the book" on one line (never wrapping); "the book" (and the space before it) in the darker grey */
+#home .ab-title{white-space:nowrap}
