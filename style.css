@@ -499,7 +499,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #home .about.rev{animation:abIn .9s cubic-bezier(.45,0,.35,1) .25s both}
 @keyframes abIn{from{opacity:0}to{opacity:1}}
 #home .ab-main{max-width:560px;margin:0 auto;padding:clamp(120px,18vh,180px) 24px clamp(110px,16vh,160px)}   /* (clear of the top-left nav and the bottom buttons) */
-#home .ab-title{--abG:clamp(16px,3vh,26px);margin:0 0 var(--abG);padding-bottom:calc(var(--abG) + 3px);text-box-trim:trim-end;text-box-edge:cap alphabetic;position:relative;font-weight:400;font-size:clamp(28px,3.4vw,48px);line-height:.95;color:var(--line)}
+#home .ab-title{--abG:clamp(16px,3vh,26px);margin:0 0 var(--abG);padding-bottom:calc(var(--abG) + 3px);text-box-trim:trim-end;text-box-edge:cap alphabetic;position:relative;font-weight:400;font-size:clamp(28px,3.4vw,48px);line-height:1.1;color:var(--line)}
 #home .ab-title::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:1.5px;background:var(--line)}   /* the line under it: exactly halfway between the baseline of "the book" and the top of the capitals below (--abG each side; the title is trimmed to its baseline and the lead paragraph to its cap height, text-box-trim), 3 px thick with rounded ends (was 1.5 px, square), in --line #9d9b97 like "About" (was --ink like "the book", before that the light grey --ghost), 4 px under the text, across the full column */
 #home .ab-dark{color:var(--ink);word-spacing:-.4em}   /* "the book": the space 0.4 em narrower (0.15 em tighter than the rest of the page's Proto Mono text) */
 #home .ab-kp{font-weight:inherit;margin-left:-.15em}   /* periods 0.15 em closer to the letter before (like the header) */
@@ -640,3 +640,5 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 @media (max-width:699.98px){#home .ab-btns .cta-yellow{display:none}}
 /* no grey tap highlight on phones anywhere on the site */
 *{-webkit-tap-highlight-color:transparent}
+/* the About page: "Oleg Yershov" is never split across two lines */
+#home .ab-author .ab-nm{white-space:nowrap}
