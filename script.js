@@ -2147,6 +2147,7 @@ const AB_TITLE_SQ = [2, 3];   // the About title spans this many grid squares (l
 const AB_BODY_CUT = 4;   // px: the lead paragraph's and the author lines' line spacing is this much less than a grid square (it was one square)
 const AB_FRAME = "none";   // "none": no line (the box has a soft clean background instead, style.css); "line": just a vertical line on the grid line left of the content, from the top of the content to its bottom; "tabs": the outlined box with a jigsaw tab on each side (tried first)
 const AB_UP = 4, AB_TITLE_UP = 3;   // squares: everything on the About page moved up AB_UP grid lines, except the title, only AB_TITLE_UP
+const AB_DOWN = 1;   // squares: then the whole About content (all three boxes) moved back down this many grid lines
 const AB_SEC_UP = [1, 6];   // squares: each section (THE FOUR CHAPTERS, THE AUTHOR) moved up this much further than the content above it
 const AB_SEC_PLUS = [0, 1];   // squares: then moved back down this many (THE AUTHOR: one square below the tightest spot allowed under the chapter names)
 const AB_NOGRID = 700;   // px: narrower than this, the About page has no grid (and nothing is lined up to one)
@@ -2263,7 +2264,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     // the first box at least one grid square (no grid: AB_BOX.navNo px) under the top-left nav's bottom edge: if it comes
     // closer, the whole page moves down by whole squares (so it stays on the grid; the boxes move with it)
     const bar=document.getElementById("altBar"),nr=bar&&bar.offsetParent?bar.getBoundingClientRect():null;
-    if(nr&&nr.height>0&&rects.length){const nb=nr.bottom-about.getBoundingClientRect().top+about.scrollTop,need=nb+(grid?g:AB_BOX.navNo),y0=rects[0][0];
+    if(nr&&nr.height>0&&rects.length){const nb=nr.bottom-about.getBoundingClientRect().top+about.scrollTop,need=nb+(grid?(1+AB_DOWN)*g:AB_BOX.navNo),y0=rects[0][0];
       if(y0<need-.01){const dy=grid?Math.ceil((need-y0-.01)/g)*g:need-y0;box.style.marginTop=((parseFloat(getComputedStyle(box).marginTop)||0)+dy)+"px"}}};
   const layout=()=>{if(!document.getElementById("home").classList.contains("about-on"))return;
     fitSidebar();const g=ABGRID.g,oy=ABGRID.oy||0,Wv=about.clientWidth,Hv=about.clientHeight;
@@ -2282,7 +2283,7 @@ const about=document.getElementById("about"),gr=document.getElementById("abGrid"
     const P=(Wv>=700?AB_PAD.wide:AB_PAD.narrow),n=Math.max(2*P+4,Math.floor(Math.min(656,Wv-48)/g)),k=Math.round((Wv/g-n)/2);
     const sec=[...box.querySelectorAll(".ab-sec")],lis=[...box.querySelectorAll(".ab-parts li")],btn=box.querySelector(".ab-author .ab-btns");   // (PORTFOLIO + GET THE BOOK, moved together)
     Object.assign(box.style,{width:n*g+"px",maxWidth:"none",marginLeft:k*g+"px",marginRight:"0",padding:P*g+"px",
-      marginTop:next(Math.min(180,Math.max(120,Hv*.18))-(AB_UP+(Wv<AB_MID.w?AB_MID.up:0))*g)+"px"});
+      marginTop:next(Math.min(180,Math.max(120,Hv*.18))-(AB_UP-AB_DOWN+(Wv<AB_MID.w?AB_MID.up:0))*g)+"px"});
     sec.forEach(s=>{s.style.marginTop="";s.style.translate="";const pl=s.querySelector(".ab-parts");if(pl)pl.style.paddingTop=""});lis.forEach(l=>l.style.marginTop="");if(btn)btn.style.translate="";
     const pt=P*g;
     // each line's stroke center onto the center of the next grid line's pixel row (y + .5)
