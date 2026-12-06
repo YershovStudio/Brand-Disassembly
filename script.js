@@ -2447,6 +2447,10 @@ function altK(){ const w = document.getElementById("home").clientWidth || innerW
 function pageFade(h, before){
   const home = document.getElementById("home");
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || home.classList.contains("restarting")){ if (before) before(); location.hash = h; return; }
+  // (the About page's entrance animations, .rev, are ended first: an animated opacity doesn't transition, so its content
+  // dropped out at once while the nav took the full fade and seemed to lag behind; now both fade on the same curve)
+  for (const id of ["about","abGrid"]){ const el = document.getElementById(id); if (el) el.classList.remove("rev"); }
+  void home.offsetWidth;
   home.classList.add("restarting");
   setTimeout(()=>{
     addEventListener("hashchange", ()=>{
