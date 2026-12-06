@@ -424,7 +424,7 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #home .tag-head .tb-o{font-weight:inherit;margin-left:-.102em;margin-right:-.15em}   /* (margin-left: the [ has more room on its left than B, .2 em vs .098 em in the font, so it hangs out by the difference and the line's ink lines up with BRAND above) */
 #home .tag-head .tb-c{font-weight:inherit;margin-left:-.15em}
 /* the title's letters flash twice in the STRATEGY piece's orange (was: dimming to 10% opacity twice) */
-#home .tag-head.tflash,#home .tag-head.tflash *{animation:tagFlash .45s cubic-bezier(.45,0,.35,1) 2}
+#home .tag-head.tflash,#home .tag-head.tflash *{animation:tagFlash .38s cubic-bezier(.45,0,.35,1) 2}
 @keyframes tagFlash{50%{color:var(--orange)}}   /* played twice; the start and end are each letter's own gray (with no keyframe between the two flashes, it stayed orange: one long flash) */
 /* SKIP TO END (bottom right, 14 px left of GET THE BOOK; its right edge is set by script.js): a text label, not a button (it was GET THE BOOK's button style in the wordmark's grey) */
 #skipGame{position:absolute;bottom:calc(round(clamp(14px,3vw,28px),1px) + 10.7px - var(--botSnap,0px));z-index:2;display:inline-block;margin:0;padding:0;border:0;background:none;cursor:pointer;
@@ -728,3 +728,11 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 #home .tag-box rect{fill:var(--bg)}   /* the end page outline around BRAND / [DIS]ASSEMBLY: filled solid with the page color, so nothing shows through (was 55%) */
 #home.about-on.restarting #altBar,#home.about-on.restarting #altMark,#home.about-on.restarting #copyLine,#home.about-on.restarting #zoomCta{opacity:0!important;transition:opacity .45s cubic-bezier(.45,0,.35,1)!important}   /* leaving the About page (pageFade): the nav fades out with everything else (the About page forces it visible with a more specific rule, which beat #home.restarting > *, so it stayed up during the fade) */
 #skipGame{bottom:calc(round(clamp(14px,3vw,28px),1px) + 11.05px - var(--botSnap,0px))}#home.alt #skipGame{bottom:calc(round(clamp(14px,3vw,28px),1px) + 11.05px*var(--ak) - var(--botSnap,0px))}   /* SKIP TO END: the middle of its capitals level with the middle of GET THE BOOK's capitals (was 10.7 px: level with the button's middle, about 0.35 px under its text) */
+/* v667: the end page's dashed box around the title and buttons is removed (its code is kept; delete this rule to bring it back) */
+#home.free .tag-box{display:none!important}
+/* v693: after the end transition (#home.endsolo) the title alone sits in the exact middle of the screen (no divider, buttons or box) */
+#home.endsolo .tag-head.mid{top:50%!important;translate:none!important}
+/* v695: "Assembled by Oleg Yershov" under the title at the end of the end transition; the two centered together on the screen (script.js sets --endShift and the credit's top) */
+.end-credit{display:none}
+#home.endsolo .end-credit{display:block;position:absolute;left:50%;transform:translateX(-50%);margin:0;z-index:2;white-space:nowrap;pointer-events:none;font-family:"Proto Mono",monospace;font-weight:400;font-size:clamp(11px,6px + .6vw,15px);letter-spacing:-.05em;word-spacing:-.25em;color:#b3b0aa;opacity:0}
+#home.endsolo .tag-head.mid{top:calc(50% - var(--endShift,0px))!important}

@@ -200,6 +200,7 @@ const Hero = (()=>{
   // the pieces coming apart (every split after the first, all-together float-down): an even gentler start, so they ease
   // away from each other instead of letting go at once; same soft landing
   const splitDown=bez(.62,0,.3,1);
+  const bgDown=bez(.55,0,.26,1);   // (v683: a slightly softer landing, was .55,0,.32,1; v651: speeds up sooner and slows down later; was .72,0,.18,1)   // the end page's falling circles: each drop eases in a little more than the tower's splits and lands more softly (were splitDown, bez(.62,0,.3,1))
   const T={firstSplit:.35,sideIn:1100,lift:70,hover:24,snap:480,cStep:18,hold:150,turnD:700,riseD:700,dropD:1200,dropStag:250,gap:14,topDrop:40,circleHold:0,rewindSpeed:1.5,openD:1500,openHold:120,leaveDrop:520,leaveZoom:750,leaveHold:250,leaveFly:1200,labelD:450,labStag:110,chStep:14,descStep:7};
   T.split=Math.round(T.riseD*.4);   // (was .6; earlier, since the gentler start of the splits, splitDown, made them seem to start late)          // floating down starts near the top of the rise (late enough that the raised height reads)
   // when each stage of the break-down starts (ms after T.split): stage 0 = all four float down to the top level,
@@ -279,12 +280,15 @@ const Hero = (()=>{
   const flyO=(i,t)=>{const t0=150+i*300;return t<t0?170:T.hover+(170-T.hover)*springK(t-t0)};   // a piece's offset on the way in (before bounces)
   // idle float: once the tower has formed, each piece (with its lines and caption) drifts gently up/down and left/right,
   // each on its own slow rhythm; it eases in over ~1 s
+  // v677: on the end transition's rise, the drift and swing are gone by the time the pieces join (their usual RW_FLOAT calm-down
+  // outlasts the rise, so the joined pieces were still drifting a few px apart)
+  const ezCalm=()=>ez&&ez.top!=null&&rewind?1-eIO(clamp((ez.top-rewind.tau)/Math.max(1,ez.top-ezStop()))):1;
   const FLOAT={x:3,y:4.5,px:5.3,py:4.1};   // amplitude (px) and period (s) of the drift
   // seed: a number that gives each floating thing its own rhythm; k scales the amplitude
   const floatAt=(seed,t,k=1,t0=T.expl+T.explD,dur=1000,ease=eIO)=>{if(reduce)return [0,0];
     // during a rewind the drift isn't wound back along the timeline (it snapped back): it just calms down gently in
     // real time (RW_FLOAT ms) from wherever it was, so the pieces float back into the circle naturally
-    const a=k*(rewind?ease(prog(rewind.clk0,t0,dur))*(1-eIO(clamp((performance.now()-rewind.at)/RW_FLOAT))):ease(prog(t,t0,dur))),s=performance.now()/1000;
+    const a=k*(rewind?ease(prog(rewind.clk0,t0,dur))*(1-eIO(clamp((performance.now()-rewind.at)/RW_FLOAT)))*ezCalm():ease(prog(t,t0,dur))),s=performance.now()/1000;
     return [a*FLOAT.x*Math.sin(2*Math.PI*s/(FLOAT.px*(1+.13*Math.sin(seed*7.1)))+seed),a*FLOAT.y*Math.sin(2*Math.PI*s/(FLOAT.py*(1+.11*Math.cos(seed*5.3)))+seed*1.37)]};
   const SWING=20,SWING_T=.9,SWING_BACK=1.1;   // px: how far the pieces swing on to the right as the sidebar comes to rest; s: the push out; s: the glide back
   const BOX_SWING=1.15,BOX_SWING_LAG=180;
@@ -307,14 +311,14 @@ const Hero = (()=>{
     const t0=T.logo+T.sideIn*.55+p.order*70+lag;
     // during a rewind the swing isn't played backwards: one already under way just finishes in real time
     // (and it calms down within RW_FLOAT ms, like the drift, so nothing is left of it when the circle opens)
-    let tt=t,rk=1;if(rewind){if(rewind.clk0<t0)return 0;tt=swayClk;rk=1-eIO(clamp((performance.now()-rewind.at)/RW_FLOAT))}
+    let tt=t,rk=1;if(rewind){if(rewind.clk0<t0)return 0;tt=swayClk;rk=1-eIO(clamp((performance.now()-rewind.at)/RW_FLOAT))*ezCalm()}
     const u=(tt-t0)/1000;
     // one smooth bump: eases out to the right over SWING_T s (soft start, soft stop), then glides back slowly
     // (a long soft return, no swing past its spot)
     if(u<=0||u>SWING_T+4)return 0;
     const k=u<SWING_T?Math.sin(Math.PI/2*u/SWING_T)**2:Math.exp(-(((u-SWING_T)/SWING_BACK)**2));
     return SWING*openAmt()*k*rk};
-  const floatOf=(p0,t)=>{const p=p0,f=floatAt(p.order*1.9,t,1,landAt(p),LAND_IN,eIO),d=t>=T.expl&&!reduce&&!freeLay?dropSway(p,t):{x:0,y:0},dk=1;
+  const floatOf=(p0,t)=>{const p=p0,f=floatAt(p.order*1.9,t,1,landAt(p),LAND_IN,eIO),d=t>=T.expl&&!reduce&&!freeLay&&!ezRun?dropSway(p,t):{x:0,y:0},dk=1;
     // (+ the tug from its box through the line, ROPE)
     const ak=altLook?ALT_FLOAT:1;f[0]*=ak;f[1]*=ak;   // alternate look: a calmer drift
     const own=1;
@@ -530,15 +534,15 @@ const Hero = (()=>{
       // (it starts from wherever the fly-in left it, so a piece still settling doesn't jump)
       const f0=fromCircle?null:openMode?{o:flyOut?oOpen():T.hover,rot:0}:fly(p,i,T.lock),c=1-eSoft(prog(t,T.lock,T.snap))*1,kr=rewind?0:1;
       o=f0?f0.o*c*kr:0;rot=f0?f0.rot*c*kr:0;   // (closes up while rewinding)
-      if(flyOut&&openMode)o=oOpen();   // (the game's own replay: the pieces don't close again, they've flown off)
+      if(FO()&&openMode)o=oOpen();   // (the game's own replay: the pieces don't close again, they've flown off)
       if(rewind&&openAt)o=oOpen();   // replay: already coming apart before it's flat
-      if(t>=T.expl&&!freeLay){   // (the game done: no rise or break-down, the circle stays flat and comes apart)
+      if(t>=T.expl&&!freeLay&&!ezRun){   // (the game done: no rise or break-down, the circle stays flat and comes apart)
       // tower build, top to bottom: the assembled circle rises to where the top piece ends up,
       // then splits one level at a time; the pieces below each split move down together, the last piece lands last
       // stage 0: all four float down from the raised height to the top level (the top piece stays there);
       // stage k: the pieces below level k-1 float on down to level k
       const EB=eSoft,Z=T.Z,drop=k=>(k?splitDown:floatDown)(prog(t,T.expl+T.split+T.stage(k),T.dropD));   // (k = 0: all four float down together)
-      z=T.Zlift*EB(prog(t,T.expl,T.riseD))+(Z[0]-T.Zlift)*drop(0);
+      z=T.Zlift*(ez&&ez.top!=null?1:EB(prog(t,T.expl,T.riseD)))+(Z[0]-T.Zlift)*drop(0);   // (v676: the end transition's rise keeps the lift complete, so the pieces only move up; unwinding it made the joined circle sink as it closed)
       {
       for(let k=1;k<=p.order;k++)z+=(Z[k]-Z[k-1])*drop(k);
       if(p.order<3)o+=p.ox*drop(p.order+1);   // side-on pieces slide onto the axis once they've split off
@@ -546,12 +550,22 @@ const Hero = (()=>{
       }
       }
     }
-    if(t>=T.expl&&!reduce&&!freeLay){const d=dropSway(p,t);rot+=d.r}
-    let fx=0,fy=0;if(flyOut&&openAt&&(openMode||rewind)){const f=fallApart(p);o=f.o;rot=f.rot;sc*=f.sc;al*=f.al}   // the game's own replay: the circle falls apart (FALL)
+    if(t>=T.expl&&!reduce&&!freeLay&&!ezRun){const d=dropSway(p,t);rot+=d.r}
+    let fx=0,fy=0;if(FO()&&openAt&&(openMode||rewind)){const f=fallApart(p);o=f.o;rot=f.rot;sc*=f.sc;al*=f.al}   // the game's own replay: the circle falls apart (FALL)
     return {o,rot,sc,al,z,dx,dy,t0,ts,fx,fy};
   }
 
   // state
+  let ezOff=null;   // END_ZOOM: the real pieces' offsets from the joined circle, copied by the pattern's other circles
+  // END_OUT: after the end transition the pattern keeps zooming out slowly (to END_Z) while everything fades to the plain page
+  // over END_OUT_D ms (more and more, fainter and fainter circles); the title fades in END_TITLE_AT ms in, over END_TITLE_IN
+  // v669: ONE zoom out: from the rise's start (ezZ.t0) the camera zooms out on a log scale, Lz = Dt * (time / EZ_ZT)^EZ_P (a gradual
+  // start that keeps speeding up), from the tower's circle (Z0 = S / gP) through the pattern's size (Z = 1, where the real circle
+  // lines up, ezZ.tLine) on to END_Z; from Z = 1 on, everything fades to the page (endK); the title fades in once the fade is
+  // END_TITLE_K of the way (ezTitleAt), over END_TITLE_IN
+  let ezShownAt=0,ezZ=null,ezTitleAt=0;const END_Z=.2,EZ_ZT=10000,EZ_ZIN=300,EZ_P=1.6,EZ_A=.8,EZ_Q=7,END_TITLE_K=.75,END_TITLE_IN=1200,END_CREDIT_LAG=500;
+  const ezLz=n=>{if(!(ezZ&&ezZ.D1))return 0;const u=clamp((n-ezZ.t0)/EZ_ZT);return ezZ.Dt*(EZ_A*Math.pow(u,EZ_P)+(1-EZ_A)*Math.pow(u,EZ_Q))};   // (v685: EZ_A of it on the gentle EZ_P curve, the rest on a steep EZ_Q one, so it ramps up harder toward the end)
+  const endK=()=>!reduce&&ezZ&&ezZ.D1&&(ezShown||ez)?clamp(ezLz(performance.now())/ezZ.Dt):0;   // (the fade runs over the whole zoom, gradually, not only from Z = 1)
   let drag=null,dragClick=false;   // drag: {p, k:"p" (piece) or "b" (its box), x0, y0, moved}
   let downReq=null;   // touch: a finger just went down, the drag starts next frame if it's on a piece
   let W=0,Hh=0,dpr=1,mouse=null,lastNow=performance.now(),start=0,raf=0,running=false;
@@ -578,8 +592,9 @@ const Hero = (()=>{
   // ms from when it starts coming apart, creeping in slowly and speeding up exponentially (like the chapter fly-through,  // FLY_EASE); the pieces start leaving FT_PIECES (50%; was 40%) of the way through, so they
   // leave as the fly-through rushes to its end
   const FT_Z=10,FT_D=2000,FT_PIECES=.5,FT_EASE=5;   // FT_EASE: like FLY_EASE, a little gentler, so the slow start still visibly moves
-  const flyThru=()=>flyOut&&openAt&&(openMode||rewind)?Math.pow(FT_Z,(u=>(Math.exp(FT_EASE*u)-1)/(Math.exp(FT_EASE)-1))(prog(performance.now(),openAt,FT_D))):1;
-  const oOpen=()=>flyOut?0:T.hover*eOpen(prog(performance.now(),openAt,T.openD));
+  const FO=()=>flyOut&&!END_ZOOM;   // the old end (fly-through, pieces flying off): only with END_ZOOM off
+  const flyThru=()=>FO()&&openAt&&(openMode||rewind)?Math.pow(FT_Z,(u=>(Math.exp(FT_EASE*u)-1)/(Math.exp(FT_EASE)-1))(prog(performance.now(),openAt,FT_D))):1;
+  const oOpen=()=>FO()?0:T.hover*eOpen(prog(performance.now(),openAt,T.openD));
   // ... and, FT_PIECES of the way through the fly-through, the circle comes apart like the title's fly-in played backwards
   // (fallApart(), FALL):   // last, FALL.stag apart; the fly-in's are 300 ms), each starting slowly and speeding away along its diagonal out to where
   // it flew in from (FALL.out = 170 units, the fly-in's start; easing eAway = the fly-in's eOut reversed in time), tilting
@@ -599,6 +614,23 @@ const Hero = (()=>{
   const REV_EDGE=.5;   // the reveal's soft edge, as a fraction of the way from the middle to the corners: wide, so the middle and the edges come in more at the same time (was .2)
   const FREE_REVEAL=800,   // (was 1250; was 200, before the fly-through; now it starts about as the pieces fly off)
   freeT0=()=>T.lock-T.openD-T.openHold+FREE_REVEAL;
+  // the end of the game (END_ZOOM; replaces the fly-through above, which is kept): the pieces rewind all the way to the flat
+  // circle as in any replay (the words come back on it), part and close again in 2D, and only then does the circle tilt back
+  // into 3D (EZ_TILT ms, no rise) while the view zooms out until it is the middle circle of the end page's falling pattern
+  // (BG_*), the other circles coming into view around it; then the drops start and the title shows in the middle.
+  // EZ_D: the zoom (ms, eIO, starting with the tilt); EZ_LEAD: ms after the switch until the rightmost column on screen
+  // drops (the wave then runs right to left as usual, reaching the middle about 0.6 s later)
+  const eZoom=bez(.42,0,.45,1);   // (now of the rise's progress itself, no square root: with the short ease-in the rise is steady)   // (applied to the square root of the rise's progress: the rise speeds up as it goes, so this spreads the zoom more evenly in time; was bez(.8,0,.35,1) of the progress itself, then .6, which left most of the zoom for the last moment)   // EZ_RISE: the zoom's curve along the rise: a long, slow start, then quick, then a soft landing (was eIO, which started too soon)
+  const EZ_ZSTART=.38;   // (was .3; .08, .15, .25 before that)   // EZ_RISE: the zoom starts this far through the rise (the pieces start rising first)
+  const EZ_PRE=-120;   // (v674: the main circle lets go 120 ms after it has fully assembled; was 80 before the rise's 93% point)   // (200 in v661, 280 in v658 and 350 were too early: it dropped ahead of the others)   // EZ_RISE: the wave starts this many ms earlier than it would to reach the middle column (the zooming circle's) exactly as the zoom ends (the time left is simulated ahead, so it's exact), so it drops straight through as it comes together (the whole wave starts that much earlier)
+  const EZ_ZEND=1;   // (v674: the wave is timed to the rise's very end, the circle fully assembled and at rest; was .93)   // (was .6; now a longer, slower zoom that starts visibly sooner)   // EZ_RISE: the zoom out is done this far through the rise (the pieces finish assembling, small, in their spot in the pattern)
+  const EZ_AFTER=100;   // EZ_RISE: the middle column (the zooming circle's) lets go this many ms after the circle has lined up with the rest (the zoom ends where the rise's last slow-down starts); EZ_EARLY (ms before the slow-down's end: 250, then 500, which dropped it before the rest) replaced it
+  const EZ_FALL_W=.7;   // (now: the falling wave starts, from the rightmost column on screen, once the zoom is this far out; was .12 of a zoom that ran the whole rise)   // (was .25, .5 before that)   // EZ_RISE: the falling circles start once the zoom (following the rise) is this far along
+  const EZ_RISE=true,EZ_DEC=300;   // (EZ_DEC was 350, 500 before that)   // EZ_RISE: the pieces rise straight into the closed 3D circle at the top (the rewind eases to a stop there, all four joined, over EZ_DEC ms of the timeline, ezStop) and the zoom out starts from there, as the rise slows; false: they rewind to the flat 2D circle, part and close, then tilt back into 3D while zooming out (EZ_TILT)
+  const ezStop=()=>T.expl+T.split+T.stage(1);   // EZ_RISE: where the rise stops: the circle joined at the top
+  const END_ZOOM=true,EZ_D=800,EZ_TILT=550,EZ_LEAD=0,EZ_FALL=.05,   // (were 1200 / 150 / .2)
+  EZ_ROW=0,BG_SHIFT=1;   // BG_SHIFT: the whole falling pattern sits this many rows higher (whole grid squares), so the circle above the middle is one row up (EZ_ROW = -2 with no shift, two rows up, was too high)   // EZ_FALL: the falling circles start this far into the zoom (the rightmost column first, EZ_LEAD later), while the real circle is still on its way (if the wave reaches its column first, the real circle drops with it). EZ_ROW: the real circle ends up as the pattern circle this many rows from the middle (-2: the one above the middle, in the same column, so it rises into it and later falls from there; 0 = the middle)   // (were 1700 / 800, 2600 / 1400 before that)
+  let ez=null,ezShown=false,ezW=0,ezRun=false;   // ezRun: from the flat circle's turn-around until the switch   // ez: {at} while the zoom runs; ezShown: the end page reached this way; ezW: the zoom's eased progress (0..1)
   // the loop each circle of the game-done background pattern runs (BG_*, loopAt()): the four pieces fall in one after
   // another, bottom piece first, each floating down into its place in the circle (the tower's own fall, floatDown); once the
   // last one is in, the circle holds, then comes apart the same way, bottom piece first, each falling on out (the same fall
@@ -632,13 +664,21 @@ const Hero = (()=>{
   // BG_ROW: row height / cell width; BG_A: strength (the colors mixed toward the page); BG_HOLD: a closed circle's hold;
   // BG_STAG: between the pieces letting go; BG_DROP: each drop (ms); BG_WAVE_X: the timing shifts this much (ms) per half
   // cell across, a slow wave. Shows from the middle out with the end page (freeT0, GRID_IN), fades out on a reset. (BG_IN: unused now)
-  const BG_CELL=360,BG_SIZE=.41,BG_ROW=.5,   // (was 240 / .62 / .56: about half as many circles now, same size)
-  BG_A=.14,BG_HOLD=700,BG_STAG=200,BG_DROP=1400,BG_WAVE_X=160,BG_IN=1500;
-  const BG_CELL_SQ=18;   // a cell is always this many grid squares wide (even, so half cells and rows are whole squares), so the circles scale with the grid's squares, which follow the top-left title: about 378 px on a 1440 px screen (what BG_CELL = 360 rounded to before), smaller on smaller screens; BG_CELL itself is no longer used
-  const BG_CELL_MIN=14;   // smaller screens: fewer grid squares per cell, so more circles fit: BG_CELL_SQ at 1440 px wide and up, down evenly to BG_CELL_MIN at 400 px and under (always even)
+  const BG_CELL=360,BG_SIZE=.3,BG_ROW=.5,   // (v684: .3 with BG_CELL_SQ 22, circles the same size, closer together) (v672: .25 with BG_CELL_SQ 26: the same circle size, further apart; v671 .33 with 20; was .41 with 16)   // (was 240 / .62 / .56: about half as many circles now, same size)
+  BG_A=1,BG_HOLD=500,BG_STAG=150,BG_DROP=1000,BG_WAVE_X=160,BG_IN=1500;   // (BG_WAVE_X was 160: a slower sweep, so on the end transition the circles to the right of the zooming one visibly drop before it)
+  // BG_HOVER: a circle sinks this much (of a row) as its pieces land in it, as if from the impact, and springs back up in time
+  // for its next drop (bgDip: kicked down at the first landing, deepest BG_DIP_T ms later, then rising, settled before the drop;
+  // a piece still falling joins the dip as it lands)
+  const BG_HOVER=.07,BG_DIP_T=140;   // (was 220)
+  function bgDip(raw,tau,b){if(raw<BG_HOLD+BG_DROP)return 0;const P=BG_HOLD+3*BG_STAG+BG_DROP,win=P-BG_DROP,s=(((tau-BG_HOLD-BG_DROP)%P)+P)%P;
+    if(s>=win)return 0;const u=clamp((tau-BG_HOLD-b*BG_STAG)/BG_DROP),w=u>0&&u<1?bgDown(u):1,x=s/BG_DIP_T;   /* (v682, the dip from the last landing, undone) */
+    return BG_HOVER*w*x*x*Math.exp(2*(1-x))   /* v681: starts from rest (x squared), so there's no jolt as the landing piece, which arrives at a stop, connects; was x e^(1-x), an instant kick */*(1-eIO(clamp((s-Math.min(3*BG_DIP_T,.55*win))/Math.min(3*BG_DIP_T,.45*win))))}
+  const BG_CELL_SQ=22;   // (v684; was 26)   // a cell is always this many grid squares wide (even, so half cells and rows are whole squares), so the circles scale with the grid's squares, which follow the top-left title: about 378 px on a 1440 px screen (what BG_CELL = 360 rounded to before), smaller on smaller screens; BG_CELL itself is no longer used
+  const BG_CELL_MIN=16;   // (v684; was 20)   // smaller screens: fewer grid squares per cell, so more circles fit: BG_CELL_SQ at 1440 px wide and up, down evenly to BG_CELL_MIN at 400 px and under (always even)
   const bgCellSq=()=>2*Math.round((BG_CELL_MIN+(BG_CELL_SQ-BG_CELL_MIN)*clamp((W-400)/1040))/2);
   const BG_PERMS=[[2,0,3,1],[1,3,0,2],[3,2,1,0],[0,2,1,3]];   // which piece colors go where, cell by cell (a different order from the real circle, so each reads as another brand)
-  const bgOn=t=>freeLay&&t>=freeT0();   // the game done: the background pattern runs from the end page's reveal on
+  const bgOn=t=>freeLay&&t>=freeT0();
+  const bgUp=()=>Math.round(BG_SHIFT*BG_ROW*bgCellSq())*(GRIDINFO.g||24);   // the pattern's shift up (px, whole grid squares)   // the game done: the background pattern runs from the end page's reveal on
   const blocked=p=>locked(p)||gameEnding;
   const locked=p=>GAME&&(freeLay||!gameFree&&ORDER.indexOf(p.id)!==gameAt);   // (the game done, freeLay: all four are shown locked: dimmed, no glow, can't be opened)
   const zoomCta=document.getElementById("zoomCta");   // GET THE BOOK, bottom right: always there once the nav is (stays while a piece is zoomed in)
@@ -691,9 +731,9 @@ const Hero = (()=>{
   const GRID_FADE_FREE=[.25,.8];   // the end page: a stronger, wider fade: full strength only out to 25% of the way to the corners, gone at 80%
   const FADE_X_FREE=.75;   // the end page: the fade is an ellipse, reaching 1/0.75 = 1.33x as far left and right as up and down (grid and falling circles)
   const FADE_Y_MOB=1.6;   // the end page on phones (narrower than ALT_W): the fade reaches 1.6x as far up and down, so it's gentler vertically (grid and falling circles; the home page unchanged)
-  const fadeY=()=>freeLay&&W<ALT_W?FADE_Y_MOB:1;
+  const fadeY=()=>W<ALT_W?(freeLay?FADE_Y_MOB:ez?lerp(1,FADE_Y_MOB,ezW):1):1;   // (END_ZOOM: eases from the home page's fade to the end page's during the zoom)
   const GRID_FADE_WIDE=[.3,1.1];   // the end page on wider screens (ALT_W and up): less fading toward the corners: full strength out to 30% of the way, gone only past the corners (110%; the corners keep about a quarter strength at 1440 x 900)
-  const fadeAB=()=>freeLay&&W>=ALT_W?GRID_FADE_WIDE:GRID_FADE_FREE;
+  const fadeAB=()=>W>=ALT_W&&(freeLay||ez)?(freeLay?GRID_FADE_WIDE:[lerp(GRID_FADE_FREE[0],GRID_FADE_WIDE[0],ezW),lerp(GRID_FADE_FREE[1],GRID_FADE_WIDE[1],ezW)]):GRID_FADE_FREE;
   // (FADE_SIDE / FADE_TALL, the home page's upright ellipse on smaller screens, were removed: the home page fades exactly like the end page)
   let fromCircle=false;   // true when the home page was reached from another page (no fly-in, circle already closed)
   let hov=null;
@@ -789,10 +829,11 @@ const Hero = (()=>{
     // (while rewinding, the moves use eMeet: played backwards they ease into the closed circle without coming to a
     //  full stop, and the replay's opening eases straight back out with the same curve)
     const EB=eSoft;
-    const tu=freeLay?0:EB(prog(t,T.turn,T.turnD));   // (the game done: it stays the flat circle)   // same easing as the rise, so tilt and rise read as one move
+    ezW=ez?(ez.w!=null?ez.w:eIO(clamp((performance.now()-ez.at)/EZ_D))):0;
+    const tu0=freeLay?0:EB(prog(t,T.turn,T.turnD)),tu=ezRun?EB(prog(t,T.turn,EZ_TILT)):ez&&ez.top!=null?1:ez?1-(1-tu0)*(1-ezW):tu0;   // (v670: the rise keeps the full isometric view: finishing the last bit of tilt with the zoom turned the joined circle)   // (END_ZOOM: the joined circle finishes its tilt during the zoom, to the pattern's isometric view)   // (the game done: it stays the flat circle)   // same easing as the rise, so tilt and rise read as one move
     const th=tu*TH,ph=tu*Math.PI/4;
     const cT=Math.cos(th),sT=Math.sin(th),cP=Math.cos(ph),sP=Math.sin(ph);
-    const ex=freeLay?0:EB(prog(t,T.expl,T.riseD));   // zoom and framing move with the rise
+    const ex=freeLay||ezRun?0:EB(prog(t,T.expl,T.riseD));   // (END_ZOOM: no rise either)   // zoom and framing move with the rise
     const S0=Math.min((W-2*ABGRID.g)/1060,Hh/1080);   // (the intro's circle keeps one grid square clear of the window's sides)
     // the intro's small text is left out when the circle is so small it would come out under ~9 px: the credit (14 units)
     // below scale CRED_MIN (about 730 px wide), the tagline on the 4th piece (20 units) below TAG_MIN (about 525 px wide)
@@ -845,6 +886,9 @@ const Hero = (()=>{
     // the game done: the background pattern's clock runs in real time (paused while a piece is open, during a reset
     // and with reduced motion)
     if(bgOn(t)&&!leaving&&!rewind&&!reduce)loopClk+=dt*1000;
+    // END_ZOOM: the falling circles start during the zoom (EZ_FALL), the rightmost column EZ_LEAD ms later
+    if(ez&&!reduce){const e=now-ez.at,L0=BG_HOLD-EZ_LEAD+bgColMin*BG_WAVE_X;
+      if(!ez.clk&&ez.top==null&&e>=EZ_FALL*EZ_D){ez.clk=true;loopClk=L0}else if(ez.clk)loopClk+=dt*1000}
     // clicking a piece: the other three drop off the bottom of the screen (falling, slightly staggered), then the clicked
     // piece turns flat, then its chapter opens (see leave())
     const dropP=p=>leaving&&leaving.id!==p.id?clamp(prog(now,leaving.at+p.order*60,T.leaveDrop))**2:0;
@@ -866,7 +910,7 @@ const Hero = (()=>{
     // every label and box fades, except the clicked piece's own (wide screens): that one stays, zooming with the camera
     // the game: locked chapters ease down to LOCK_A while they float down (over the second half of their fall, up to their own landing; a replay winds it back as they rise), and the
     // chapter to open eases its glow in (not while it's open) (while the opened one zooms back out, it dims to its locked look and the next chapter brightens, on the same curve)
-    pieces.forEach(p=>{const ix=ORDER.indexOf(p.id),dt=!GAME?0:rewind?(p.dk0||0)*(1-eIO(flyOut?(rewind.top!=null?Math.cbrt(clamp((rewind.top-t)/RW_END_SOLID)):0):clamp((now-rewind.at)/RW_BRIGHT))):leaving&&leaving.back&&!gameFree&&ix===gameAt&&gameAt<ORDER.length-1?bP:locked(p)?(leaving&&leaving.back&&ix===gameAt+1?1-bP:clamp(2*(t-T.expl-T.split)/(T.stage(p.order)+T.dropD)-1)):0,gt=GAME&&!gameEnding&&t>T.blinkAt-600&&!rewind&&!leaving&&!locked(p)?1:0;
+    pieces.forEach(p=>{const ix=ORDER.indexOf(p.id),dt=!GAME?0:rewind?(p.dk0||0)*(1-eIO(flyOut?(rewind.top!=null?Math.cbrt(clamp((rewind.top-t)/RW_END_SOLID)):0):clamp((now-rewind.at)/RW_BRIGHT))):leaving&&leaving.back&&!gameFree&&ix===gameAt&&gameAt<ORDER.length-1?bP:locked(p)?(leaving&&leaving.back&&ix===gameAt+1?1-bP:clamp(2*(t-T.expl-T.split)/(T.stage(p.order)+T.dropD)-1)):0,gt=GAME&&!gameEnding&&t>T.blinkAt-600&&!rewind&&!ezRun&&!leaving&&!locked(p)?1:0;
       p.dk=rewind?dt:(p.dk||0)+(dt-(p.dk||0))*.08;p.gk=(p.gk||0)+(gt-(p.gk||0))*.06});
     // the glow'"'"'s pulse: the chapter to open pulses on its own rhythm; once the game is done (gameFree) every piece glows
     // together with its caption box, as the swell along its dotted line reaches the box (blinkEnd)
@@ -898,12 +942,24 @@ const Hero = (()=>{
       const kz=S*lk*ls.ts*Z;   // (the clicked piece keeps its hover size)
       cam={F,Z,C:[lerp(F[0],W/2-kz*bx,zoomP),lerp(F[1],Hh/2-kz*by,zoomP)],d:[ddx,ddy]}}   // (zooms to the middle of the screen)   // (the drift moves only the piece, not the camera: the grid just zooms)
     const camPt=([x,y])=>cam?[cam.C[0]+cam.Z*(x-cam.F[0]),cam.C[1]+cam.Z*(y-cam.F[1])]:[x,y];
+    // END_ZOOM: the zoom out. A: where the joined circle's top sits in the tower view; Pc: the pattern's middle circle. The pattern
+    // starts zoomed in so its middle circle is the tower's circle (S / gP) and zooms out to its normal size (log scale, even);
+    // the pieces are mapped into the pattern (gP / S around A) and zoom with it, so at the end they ARE the middle circle
+    // v678: the end page's feather (the pattern's fade toward the corners), also for the real pieces on the end transition
+    const fadeAtF=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,(y-Hh/2)/fadeY())/(Math.hypot(W,Hh)/2);const F=fadeAB();return eIO(clamp((F[1]-d)/(F[1]-F[0])))};
+    let ezCam=null;
+    if(ez){const A=proj(0,0,ez.zJ=ezRun?0:T.Zlift*(ez.top!=null?1:eSoft(prog(ezStop(),T.expl,T.riseD)))+(T.Z[0]-T.Zlift)*floatDown(prog(ezStop(),T.expl+T.split,T.dropD))),Pc=[W/2,Hh/2+EZ_ROW*BG_ROW*bgCellSq()*(GRIDINFO.g||24)-bgUp()];
+      const gP=BG_SIZE*bgCellSq()*(GRIDINFO.g||24)/(2*R);
+      if(ezZ&&!ezZ.D1){ezZ.Z0=Math.max(1.05,S/gP);ezZ.D1=Math.log(ezZ.Z0);ezZ.Dt=ezZ.D1+Math.log(1/END_Z);ezZ.tLine=ezZ.t0+EZ_ZT*Math.pow(ezZ.D1/ezZ.Dt,1/EZ_P)}
+      const sW=1-(1-ezW)*(1-ezW),Zc=ezZ&&ezZ.D1&&ez.top!=null?ezZ.Z0*Math.exp(-ezLz(performance.now())):Math.pow(S/gP,1-ezW),A0=ez.A0||(ez.A0=A),Ao=ez.Ao||(ez.Ao=proj(0,0,T.Zlift*eSoft(prog(ezStop(),T.expl,T.riseD))+(T.Z[0]-T.Zlift)*floatDown(prog(ezStop(),T.expl+T.split,T.dropD)))),kR=ez.top!=null&&rewind?eIO(clamp((ez.top-rewind.tau)/Math.max(1,ez.top-ezStop()))):1,Ab=[lerp(A0[0],Ao[0],kR),lerp(A0[1],Ao[1],kR)],C=[lerp(Ab[0],Pc[0],sW),lerp(Ab[1],Pc[1],sW)];   /* v676: pinned where the joined circle was when the rise started (A0), easing over the rise to where it used to join (Ao, the old, lower height), so the completed lift doesn't take it off the top of the screen; the tower's centering easing back during the rewind made it drift about 25 px as the pieces came together */   /* v676: pinned where the joined circle was when the rise started (A0): the tower's centering easing back during the rewind made it drift about 25 px as the pieces came together */   // (sW: it eases into the circle's spot)
+      ezCam={bg:{F:Pc,Z:Zc,C},pc:{F:A,Z:Zc*gP/S,C}}}
     // background grid (zooms with the camera): 1 px lines, snapped to whole canvas pixels
     if(Math.abs(GRIDINFO.n*GRIDINFO.g-W)>.5)fitSidebar();   // grid was sized for a different width: re-fit before drawing
     // it isn't there during the title: it appears when the stack starts breaking down, spreading out from the center (GRID_IN ms)
-    const gRev=reduce?1:freeLay&&!rewind?eReveal(prog(t,freeT0(),GRID_IN)):eSoft(prog(t,T.expl+T.split+(rewind&&!rewind.v0?T.explD-T.split-GRID_IN:0),GRID_IN));   // (the game done: from the middle out with the rest of the end page, freeT0)   // (replay from the settled tower: the grid draws back in as soon as the pieces start rising, not near the end)
+    const gRev=reduce||ezShown?1:ezRun?ezW:ez?Math.max(ezW,gRevN()):gRevN();
+    function gRevN(){return freeLay&&!rewind?eReveal(prog(t,freeT0(),GRID_IN)):eSoft(prog(t,T.expl+T.split+(rewind&&!rewind.v0?T.explD-T.split-GRID_IN:0),GRID_IN))}   // (the game done: from the middle out with the rest of the end page, freeT0)   // (replay from the settled tower: the grid draws back in as soon as the pieces start rising, not near the end)
     if(gRev>0&&GRIDINFO.g>=4&&(!cam||GRIDINFO.g*cam.Z>=4)){   // (guard: a bad square size would never finish drawing)
-      ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=GRID_COLOR;ctx.globalAlpha=1;const lw=Math.max(1,Math.round(dpr)),g=GRIDINFO.g;
+      ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=endK()>0?`rgba(179,176,170,${(.09*(1-eIO(endK()))).toFixed(4)})`:GRID_COLOR;ctx.globalAlpha=1;const lw=Math.max(1,Math.round(dpr)),g=GRIDINFO.g;
       // (the last line falls exactly on the right edge of the screen: pull it 1 px in so it's visible and closes the last square)
       if(!cam){for(let i=-Math.ceil((GRIDINFO.ox||0)/g);gridLine(i)<=W;i++)if(gridLine(i)>=0)ctx.fillRect(Math.min(Math.round(gridLine(i)*dpr),cv.width-lw),0,lw,cv.height);
                for(let j=-Math.ceil(GRIDINFO.oy/g);gridRow(j)<=Hh;j++)ctx.fillRect(0,Math.round(gridRow(j)*dpr),cv.width,lw)}
@@ -913,7 +969,7 @@ const Hero = (()=>{
       // fade the grid out gradually toward the corners (only the grid is on the canvas at this point, so only it fades)
       const fK=Math.max(1,fadeAB()[1]*gRev),R0=Math.hypot(cv.width,cv.height)/2*fK,fade=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,R0);   // (radius grown when the fade reaches past the corners: color stops can't go past 1)
       const fA=fadeAB()[0]/fK,fB=fadeAB()[1]/fK;   // (the home page now fades exactly like the end page, GRID_FADE_FREE; it used GRID_FADE, full strength to 55%, gone at the corners)
-      fade.addColorStop(0,"#000");fade.addColorStop(fA*gRev,"#000");fade.addColorStop(Math.max(fA*gRev+.001,fB*gRev),"rgba(0,0,0,0)");
+      fade.addColorStop(0,"#000");fade.addColorStop(Math.min(.998,fA*gRev),"#000");fade.addColorStop(Math.min(1,Math.max(fA*gRev+.001,fB*gRev)),"rgba(0,0,0,0)");   // (clamped: rounding could land a hair past 1)
       {const sx=1/FADE_X_FREE,sy=fadeY();ctx.setTransform(sx,0,0,sy,cv.width/2*(1-sx),cv.height/2*(1-sy))}   // (stretched sideways into an ellipse, FADE_X_FREE; the home page and the end page alike, at every screen size: the home page's smaller-screen upright ellipse, FADE_SIDE / FADE_TALL, was removed so the two match)
       ctx.globalCompositeOperation="destination-in";ctx.fillStyle=fade;ctx.fillRect(-cv.width,-cv.height,3*cv.width,3*cv.height);ctx.globalCompositeOperation="source-over";ctx.setTransform(1,0,0,1,0,0)}
 
@@ -925,22 +981,25 @@ const Hero = (()=>{
     // dropped its own pieces further on, so it's endless. Colors are mixed toward the page rather than faded (cheap to
     // draw); all the layers of all the pieces are drawn together from the lowest up, so pieces passing behind a circle
     // go behind it and the tabs fit
-    if(freeLay&&(bgOn(t)||rewind)){const cT=cTf,sT=sTf,cP=cPf,sP=sPf;   // (its own fixed isometric view: the main circle stays flat on this screen)
-      const gA=(rewind?1-eIO(clamp((now-rewind.at)/RW_OUT)):1),BG="#fdfcf7",k=loopK();
+    if(freeLay&&(bgOn(t)||rewind)||ezCam){const cT=cTf,sT=sTf,cP=cPf,sP=sPf;   // (its own fixed isometric view: the main circle stays flat on this screen)
+      const gA=ezCam?1:(rewind?1-eIO(clamp((now-rewind.at)/RW_OUT)):1),eA=1-eIO(endK()),BG="#fdfcf7",k=ezCam?1:loopK();   // (END_ZOOM: the rise is a rewind too, but the pattern must keep falling, or it froze while the real circle dropped)
       // (on the grid: a cell is a whole even number of grid squares wide, so half cells and rows (half a cell) are whole squares; a
       //  circle sits in the middle of the screen, where the grid's center lines cross, and every circle is centered on a grid crossing)
-      const gq=GRIDINFO.g||24,cw=bgCellSq()*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,Z=cam?cam.Z:1;
+      const gq=GRIDINFO.g||24,cw=bgCellSq()*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,bc=ezCam?ezCam.bg:ezShown&&ezZ&&ezZ.D1?{F:[W/2,Hh/2+EZ_ROW*ch-bgUp()],C:[W/2,Hh/2+EZ_ROW*ch-bgUp()],Z:ezZ.Z0*Math.exp(-ezLz(performance.now()))}:cam,Z=bc?bc.Z:1,bPt=([x,y])=>bc?[bc.C[0]+bc.Z*(x-bc.F[0]),bc.C[1]+bc.Z*(y-bc.F[1])]:[x,y];   // (END_ZOOM: its own camera, bc)
       const g=BG_SIZE*cw/(2*R)*Z,dz=2*ch*Z/(g*sT),N=Math.max(1,Math.min(5,Math.ceil(g*H*sT*dpr))),P=BG_HOLD+3*BG_STAG+BG_DROP;
       const bR=Math.hypot(W,Hh)/2,bgFade=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,(y-Hh/2)/fadeY())/bR;const F=fadeAB();return eIO(clamp((F[1]-d)/(F[1]-F[0])))};   // full strength near the middle, gone toward the corners
       {const rr=BG_SIZE*cw/2;let c=0;while(c>-40){const x=W/2+(c-1)*cw/2+rr;if(x<=0||bgFade(x,Hh/2)<=.02)break;c--}bgColMin=c}   // (the leftmost column that still shows: on screen and not faded out, counting the circle's width; the title's rescramble ends as its drop ends)
-      if(gA>0){ctx.lineWidth=Math.max(.6,lw*.6)*dpr;ctx.lineJoin="round";ctx.globalAlpha=1;const L=[];
-        for(let row=-RN;row<=RN;row++)for(let c=-CN;c<=CN;c++){
-          const col=2*c+(((row%2)+2)%2),[X,Y]=camPt([W/2+col/2*cw,Hh/2+row*ch]);   // col: the column in half cells (its conveyor)
+      if(gA>0&&eA>0){ctx.lineWidth=(ezCam?lerp(lw,Math.max(.6,lw*.6),ezW):Math.max(.6,lw*.6))*dpr;ctx.lineJoin="round";ctx.globalAlpha=1;const L=[];
+        const RNz=Math.ceil(RN/Math.min(1,Z)),CNz=Math.ceil(CN/Math.min(1,Z));
+        for(let row=-RNz;row<=RNz;row++)for(let c=-CNz;c<=CNz;c++){
+          const col=2*c+(((row%2)+2)%2),[X,Y]=bPt([W/2+col/2*cw,Hh/2+row*ch-bgUp()]);   // col: the column in half cells (its conveyor)
           if(X<-cw*Z||X>W+cw*Z||Y<-3*ch*Z||Y>Hh+ch*Z)continue;
+          if(ezCam&&row===EZ_ROW&&col===0)continue;   // (END_ZOOM: that circle is the real pieces until the switch)
           const tau=(((loopClk+col*BG_WAVE_X)%P)+P)%P,perm=BG_PERMS[((col%4)+4)%4];
-          pieces.forEach(p=>{const b=3-p.order,u=reduce?0:clamp((tau-BG_HOLD-b*BG_STAG)/BG_DROP),z=-dz*splitDown(u)*k;   // b: 0 = the bottom piece, lets go first
-            const cc=pieces[perm[p.k]],a=BG_A*gA*bgFade(X,Y-g*sT*z),dep=sP*p.dir[0]+cP*p.dir[1];if(a<=.001)return;   // (fading toward the corners like the grid, GRID_FADE_FREE, by where the piece is)
-            const pl=h=>[g*cP*dpr,g*cT*sP*dpr,-g*sP*dpr,g*cT*cP*dpr,X*dpr,(Y-g*sT*h)*dpr];
+          pieces.forEach(p=>{const b=3-p.order,u=reduce||ezCam&&!ez.clk||(ezShown||ezCam)&&loopClk+col*BG_WAVE_X<0?0:clamp((tau-BG_HOLD-b*BG_STAG)/BG_DROP),z=(ezOff&&ezOff[p.k]?ezOff[p.k].z:0)-dz*bgDown(u)*k-(reduce||ezCam&&!ez.clk||(ezShown||ezCam)&&loopClk+col*BG_WAVE_X<0?0:bgDip(loopClk+col*BG_WAVE_X,tau,b)*dz/2*k);   // (sinks as its pieces land in it and springs back, bgDip)   // b: 0 = the bottom piece, lets go first
+            const cc=col===0?p:pieces[perm[p.k]],a=eA*(ezCam?lerp(1,BG_A,eIO(clamp((ezW-.35)/.65))):BG_A)*gA*bgFade(X,Y-g*sT*z),   /* v678: feathered by where it is on screen throughout (v664 used where it would end up) */dep=sP*p.dir[0]+cP*p.dir[1];if(a<=.001)return;   // (fading toward the corners like the grid, GRID_FADE_FREE, by where the piece is)
+            const oo=ezOff&&ezOff[p.k]?ezOff[p.k].o:0,ox=oo*p.dir[0],oy=oo*p.dir[1],Xp=X+g*(cP*ox-sP*oy),Yp=Y+g*cT*(sP*ox+cP*oy);   // (END_ZOOM: copies the real tower piece's offset from its joined spot, ezOff)
+            const pl=h=>[g*cP*dpr,g*cT*sP*dpr,-g*sP*dpr,g*cT*cP*dpr,Xp*dpr,(Yp-g*sT*h)*dpr];
             const shape=h=>{ctx.setTransform(...pl(h));ctx.rotate(p.k*Math.PI/2);trace()};
             const fill=mix(cc.fill,BG,1-a),side=mix(cc.side,BG,1-a),line=mix(cc.stroke,BG,1-a);
             L.push({h:z-H,d:dep,f:()=>{shape(z-H);ctx.fillStyle=side;ctx.fill();ctx.setTransform(1,0,0,1,0,0);ctx.strokeStyle=line;ctx.stroke()}});
@@ -948,7 +1007,7 @@ const Hero = (()=>{
             L.push({h:z,d:dep,f:()=>{shape(z);ctx.fillStyle=fill;ctx.fill();ctx.setTransform(1,0,0,1,0,0);ctx.strokeStyle=line;ctx.stroke()}})})}
         L.sort((A,B)=>A.h-B.h||A.d-B.d);L.forEach(e=>e.f());
         // it shows from the middle of the screen out, like the grid on the first page (a soft-edged circle growing over GRID_IN ms)
-        const rp=reduce||rewind?1:eReveal(prog(t,freeT0(),GRID_IN));
+        const rp=reduce||rewind||ezShown?1:eReveal(prog(t,freeT0(),GRID_IN));
         if(rp<1){ctx.setTransform(1,0,0,1,0,0);const R0=Math.hypot(cv.width,cv.height)/2,m=ctx.createRadialGradient(cv.width/2,cv.height/2,0,cv.width/2,cv.height/2,R0);
           const r=rp*(1+REV_EDGE),aA=x=>`rgba(0,0,0,${clamp((r-x)/REV_EDGE)})`;m.addColorStop(0,aA(0));if(r-REV_EDGE>0)m.addColorStop(Math.min(1,r-REV_EDGE),"#000");m.addColorStop(Math.min(1,Math.max(.001,r)),aA(Math.min(1,Math.max(.001,r))));   // (a soft edge REV_EDGE wide, its circle reaching 1 + REV_EDGE so the corners are fully in by the end)
           ctx.globalCompositeOperation="destination-in";ctx.fillStyle=m;ctx.fillRect(0,0,cv.width,cv.height);ctx.globalCompositeOperation="source-over"}
@@ -972,7 +1031,7 @@ const Hero = (()=>{
 
     // hover / focus: only once the tower has settled
     hov=null;
-    const live=t>T.settled&&!leaving;
+    const live=t>T.settled&&!leaving&&!ezRun;
     if(live&&mouse){
       // a piece that is (partly) turned flat is tested against its current, larger outline first
       for(const p of [...pieces].sort((A,B)=>B.h-A.h))if(!blocked(p)&&p.hitPoly&&inPoly(mouse,p.hitPoly)){hov=p;break}   // (game: locked pieces don't react)
@@ -1056,6 +1115,13 @@ const Hero = (()=>{
       const Z0=(440*lf.r.width/1000)/(R*S),C0=[lf.r.left+lf.r.width/2-cr.left,lf.r.top+lf.r.height/2-cr.top];
       lz={k,Z:Math.pow(Z0,1-k),F,C:[lerp(C0[0],F[0],k),lerp(C0[1],F[1],k)]}}}
     const st=pieces.map((p,i)=>({p,s:pieceState(p,i,t)}));
+    // END_ZOOM: each real piece's offset from its spot in the joined circle (height and spread), so the pattern's other circles
+    // assemble upward the same way (used by the pattern next frame)
+    if(ezCam&&ez&&ez.zJ!=null){ezOff={};st.forEach(q=>{ezOff[q.p.k]={z:q.s.z-ez.zJ,o:q.s.o||0}})}else ezOff=null;
+    // END_ZOOM: once the falling circles have started, the real circle is part of the middle column: it drops with it (the
+    // pattern's own drop, in the circle's units)
+    if(ezCam&&ez.clk&&!reduce&&loopClk>=0){const P=BG_HOLD+3*BG_STAG+BG_DROP,tau=((loopClk%P)+P)%P,dzU=4*BG_ROW*R/(BG_SIZE*sTf);
+      st.forEach(q=>{const b=3-q.p.order;q.s.z-=dzU*bgDown(clamp((tau-BG_HOLD-b*BG_STAG)/BG_DROP))+bgDip(loopClk,tau,b)*dzU/2})}
     st.forEach(q=>{const c=q.s;q.key=c.z+.05*cT*(sP*c.dx+cP*c.dy)*200+1e4*clamp(q.p.h)-(dropP(q.p)>0?1e5:0)});   // a hovered piece is drawn on top; falling pieces pass behind the rest
     st.sort((A,B)=>A.key-B.key);
     // the pieces are worked out first (pr), then drawn. Pieces whose heights overlap (closer than their thickness: the closed
@@ -1065,9 +1131,10 @@ const Hero = (()=>{
     // and nothing is erased. The one real hole, in the middle where the four rounded center corners meet, gets no walls inside
     // it (wherever they'd show through its opening on screen: a circle of radius SEAM_MID at the top surface; looking in at an angle, a straight-down column wasn't enough), growing in as all four come together (height and gap), so it shows the page like the
     // flat circle. Any other piece (fading, hovered or turning flat, or with no thickness on screen) is drawn whole, as before.
+    const pcm=ezCam?ezCam.pc:cam,pcPt=([x,y])=>pcm?[pcm.C[0]+pcm.Z*(x-pcm.F[0]),pcm.C[1]+pcm.Z*(y-pcm.F[1])]:[x,y];   // the pieces' camera (END_ZOOM: mapped into the pattern)
     const pr=[];
     for(const {p,s} of st){
-      let alpha=s.al*fadeOther(p)*(freeLay?(rewind?eIO(prog(now,rewind.at+200,600)):1):1);if(alpha<=0)continue;   // (dimF: game, dimmed while locked; the game done: the pieces are off the screen; on a reset they fade back in, as the closed circle in the middle)
+      let alpha=s.al*fadeOther(p)*(freeLay?(rewind?eIO(prog(now,rewind.at+200,600)):ezShown?0:1):1);if(alpha<=0)continue;   // (dimF: game, dimmed while locked; the game done: the pieces are off the screen; on a reset they fade back in, as the closed circle in the middle)
       const fadeA=alpha<.999?alpha:1;if(fadeA<1)alpha=1;   // fading: drawn solid on its own layer (see layerOn)
       // (the other pieces don't fall away any more: they just fade out where they are, with everything else)
       const hv=leaving&&leaving.id===p.id&&!leaving.back&&!leaving.pend&&!FLY_THROUGH?(h0=>h0+(1-h0)*openP)(eIO(clamp(leaving.h0))):leaving&&leaving.id===p.id?Math.max(eIO(clamp(p.h)),zoomP):eIO(clamp(p.h)),HOVER_FILL=0,fillC=hv>0&&HOVER_FILL?mix(p.fill,p.stroke,HOVER_FILL*hv):p.fill,sideC=hv>0&&HOVER_FILL?mix(p.side,p.stroke,HOVER_FILL*hv):p.side;   // (HOVER_FILL: how much deeper a hovered / clicked piece fills; was .3, now 0: it keeps its own colors)
@@ -1075,13 +1142,13 @@ const Hero = (()=>{
         const c0=s.dx*200,c1=s.dy*200;ctx.translate(c0,c1);ctx.rotate(s.rot*Math.PI/180);ctx.scale(s.sc,s.sc);ctx.translate(-c0,-c1)};
       // hover: the piece turns back to flat (facing the viewer) and grows, pivoting around its own middle so it stays in place
       const ca=Math.cos(p.k*Math.PI/2),sa=Math.sin(p.k*Math.PI/2);
-      const Cx=cen[0]*ca-cen[1]*sa+s.dx*s.o,Cy=cen[0]*sa+cen[1]*ca+s.dy*s.o;let [Ax,Ay]=camPt(proj(Cx,Cy,s.z));{const [fx,fy]=floatOf(p,t),fz=cam?cam.Z:1;Ax+=fx*fz;Ay+=fy*fz}   // (the drift zooms with the camera too)if(cam&&leaving&&leaving.id===p.id){Ax+=cam.d[0];Ay+=cam.d[1]}
+      const Cx=cen[0]*ca-cen[1]*sa+s.dx*s.o,Cy=cen[0]*sa+cen[1]*ca+s.dy*s.o;let [Ax,Ay]=pcPt(proj(Cx,Cy,s.z));{const [fx,fy]=floatOf(p,t),fz=ezRun?0:(pcm?pcm.Z:1)*(1-ezW);Ax+=fx*fz;Ay+=fy*fz}   // (the drift zooms with the camera too)if(cam&&leaving&&leaving.id===p.id){Ax+=cam.d[0];Ay+=cam.d[1]}
       if(lz){Ax=lz.C[0]+lz.Z*(Ax-lz.F[0]);Ay=lz.C[1]+lz.Z*(Ay-lz.F[1])}
       const shr=eIO(clamp(p.s2||0));   // the hover shrink (not on a clicked piece)
-      let g=(1+HOVER_GROW*shr)*s.ts*(cam?cam.Z:1)*(lz?lz.Z:1);   // every piece scales with the camera zoom (and the logo grow)
+      let g=(1+HOVER_GROW*shr)*s.ts*(pcm?pcm.Z:1)*(lz?lz.Z:1);   // every piece scales with the camera zoom (and the logo grow)
       const gh=1+HOVER_GROW*shr,thh=th*(1-hv),phh=ph*(1-hv),sTh=Math.sin(thh),cTh=Math.cos(thh),sPh=Math.sin(phh),cPh=Math.cos(phh);
       const ma=S*g*cPh,mc=-S*g*sPh,mb=S*g*cTh*sPh,md=S*g*cTh*cPh,me=Ax-(ma*Cx+mc*Cy),mf0=Ay-(mb*Cx+md*Cy);
-      const planeP=z=>[ma*dpr,mb*dpr,mc*dpr,md*dpr,me*dpr,(mf0-S*gh*(cam?cam.Z:1)*sTh*(z-s.z))*dpr];   // thickness isn't affected by the tower scale
+      const planeP=z=>[ma*dpr,mb*dpr,mc*dpr,md*dpr,me*dpr,(mf0-S*gh*(pcm?pcm.Z:1)*sTh*(z-s.z))*dpr];   // thickness isn't affected by the tower scale
       p.face=planeP(s.z);p.faceS=S*g*Math.hypot(cPh,cTh*sPh);   // top face (and how much it scales text along its length), for the narrow-screen label
       if(narrow)p.faceC=[areaCen[0]*ca-areaCen[1]*sa+s.dx*s.o,areaCen[0]*sa+areaCen[1]*ca+s.dy*s.o];   // label: middle of the piece's area
       const shape=z=>{ctx.setTransform(...planeP(z));local();ctx.rotate(p.k*Math.PI/2);trace()};
@@ -1094,10 +1161,10 @@ const Hero = (()=>{
       const strokeC=lz?mix(MINI_C[p.id],p.stroke,lz.k):p.stroke;   // (the logo has no outlines: they come in as it grows)
       // the game-done screen (freeLay): the locked pieces are dimmed by lightness, not opacity: their colors mixed toward the page
       // as far as the opacity would have faded them, so they stay solid and the background pattern doesn't show through
-      const dimL=dimK(p),PAGE="#fdfcf7",fillD=dimL?mix(fillC,PAGE,dimL):fillC,sideD=dimL?mix(sideC,PAGE,dimL):sideC,strokeD=dimL?mix(strokeC,PAGE,dimL):strokeC;
+      const dimL=ezCam?(()=>{const cX=s.dx*s.o,cY=s.dy*s.o;return 1-(1-lerp(dimK(p),1-BG_A,eIO(clamp((ezW-.35)/.65))))*(1-eIO(endK()))*lerp(1,fadeAtF(ma*cX+mc*cY+me,mb*cX+md*cY+mf0),1-ezCalm())})()   /* (the feather eases in over the rise, so the tower doesn't lighten at once) */:dimK(p),PAGE="#fdfcf7",fillD=dimL?mix(fillC,PAGE,dimL):fillC,sideD=dimL?mix(sideC,PAGE,dimL):sideC,strokeD=dimL?mix(strokeC,PAGE,dimL):strokeC;
       // outline thickness: as in the intro, but once a piece is shown bigger on screen than the intro circle (zoomed in on a
       // click) it thickens with it, so the zoomed piece looks the same weight as the flat pieces in the opening
-      const lwP=lw*Math.max(1,Math.hypot(ma,mb)/S0);   // (hypot(ma, mb): the piece's actual on-screen scale; S0: the intro circle's)
+      const lwP=ezCam?lerp(lw,Math.max(.6,lw*.6),ezW):lw*Math.max(1,Math.hypot(ma,mb)/S0);   // (END_ZOOM: thins to the pattern's line)   // (hypot(ma, mb): the piece's actual on-screen scale; S0: the intro circle's)
       const N=Math.min(48,Math.ceil(S*gh*H*sTh*dpr));
       // the game: the chapter to open pulses with a soft glow around it, in its light glow color (the chapter color 60%
       // toward white, like the caption boxes' glow), swelling in and out every GLOW_PER ms. The glow comes from the piece's
@@ -1122,7 +1189,7 @@ const Hero = (()=>{
     const drawWhole=q=>{if(q.fadeA<1)layerOn();ctx.globalAlpha=q.alpha;q.glow();
       if(q.N>=1){q.bottom();for(let k=q.N-1;k>=1;k--)q.slice(k)}
       q.top();ctx.globalAlpha=1;if(q.fadeA<1)layerOff(q.fadeA)};
-    const onTop=flyOut&&openMode&&freeLay;   // pieces flying off at the end of the game: above the page text (cvTop)
+    const onTop=FO()&&openMode&&freeLay;   // pieces flying off at the end of the game: above the page text (cvTop)
     if(topDirty){tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,cvTop.width,cvTop.height);topDirty=false}
     if(onTop){ctx=MAIN=tctx;ctx.lineCap="round";ctx.lineJoin="round";topDirty=true}
     const drawn=new Set();
@@ -1165,7 +1232,7 @@ const Hero = (()=>{
       for(const p of pieces){
         const [lfx,lfy]=floatOf(p,t),[bfx0,bfy0]=floatBox(p,t),bfx=bfx0+(p.sx||0)+(p.lbx||0),bfy=bfy0+(p.sy||0)+(p.lby||0),lcx=cx+lfx,lcy=cy+lfy;   // the piece's drift, and its box's own drift
         // (alternate look: all four names fade in together, once the last piece has landed: ALT_NAMES_IN ms, soft in-out)
-        const t0=narrow?ALT_NAMES_AT:p.labAt,lp=narrow?eIO(prog(t,t0,ALT_NAMES_IN)):eOut(prog(t,t0,T.labelD));if(lp<=0||freeLay){p.box=null;continue}   // (the game done: no labels, on any screen size)
+        const t0=narrow?ALT_NAMES_AT:p.labAt,lp=narrow?eIO(prog(t,t0,ALT_NAMES_IN)):eOut(prog(t,t0,T.labelD));if(lp<=0||freeLay||ezRun){p.box=null;continue}   // (the game done: no labels, on any screen size)
         const ALT_NUMS=false;   // the CH.01 ... CH.04 numbers on the pieces in the alternate look (smaller screens): off (set true to bring them back)
         if(narrow&&!ALT_NUMS){p.box=null;continue}
         if(narrow){   // small screens: chapter name printed on the piece's top face
@@ -1335,7 +1402,7 @@ const Hero = (()=>{
   // ease softly into the flat circle, which then opens with the same soft ease the pieces close up with (eSoft)
   const RW_DRAG=1000,RW_RAMP=700,RW_FLOAT=2400,RW_FALL=1.6,RW_SLOW=.45;
   const RW_OUT=500;   // ms: a replay from the settled tower fades the labels out this fast
-  const RW_END=.7,RW_END_IN=2000,RW_END_SOLID=900;   // RW_END_SOLID: there the dimmed pieces fade back to full strength by how far they've risen (not by time, so it's the same wherever SKIP TO END was pressed): solid once they've risen this much of the timeline (ms; about 1.2 s into the slow start; the cube root keeps its pace like the earlier time-based fade, 100 ms hold + 1075 ms)
+  const RW_END=.95,RW_END_IN=450,RW_END_SOLID=900;   // (were 1.5 / 1200: barely started rising, then everything jumped with the zoom)   // (were 1.1 / 1600: the zoom follows the rise, so a quicker rise makes a quicker zoom)   // (were .9 / 2000, sped up a bit; RW_END_IN was 1300, now a longer ease-in since it starts earlier; 1.3 / 800 rose too quickly; .7 / 2000 before that)   // RW_END_SOLID: there the dimmed pieces fade back to full strength by how far they've risen (not by time, so it's the same wherever SKIP TO END was pressed): solid once they've risen this much of the timeline (ms; about 1.2 s into the slow start; the cube root keeps its pace like the earlier time-based fade, 100 ms hold + 1075 ms)
   // the game's own replay (after the 4th / SKIP TO END): it starts right away, so the pieces ease into rising over RW_END_IN ms (a much slower start than the usual RW_RISE_IN) and then rise at RW_END x the usual speed (was .4 with the usual start), leaving time for the title's scramble and flashes (tagFinale) before the circle turns flat
   const RW_BRIGHT=700,RW_RISE_IN=400,RW_SKIP=12,RW_KICK=120,RW_FAST=3,RW_FAST_FROM=0,RW_FAST_TO=1100;   // rewinding from rest: one smooth speed-up over RW_RISE_IN ms; RW_FAST x speed until RW_FAST_FROM ms before the last landing, easing to normal by RW_FAST_TO ms before it; RW_KICK ms to get going
   // the replay's opening starts while the circle is still tilting back (OPEN_LEAD ms of the timeline before it's flat);
@@ -1349,7 +1416,7 @@ const Hero = (()=>{
   replayBtn.addEventListener("click",()=>{
     if(reduce){show(true);return}
     const now=performance.now();
-    gameEnding=false;if(!freeNext){if(freeLay)tagResetDue=true;else window.tagReset()}   // (the wordmark: the tagline goes back to "Four parts. / One brand.")
+    ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezRun=false;gameEnding=false;if(!freeNext){if(freeLay)tagResetDue=true;else window.tagReset()}   // (the wordmark: the tagline goes back to "Four parts. / One brand.")
     gameAt=0;flyOut=freeNext;gameFree=freeNext;freeNext=false;   // the wordmark starts the game over (after the replay only STRATEGY can be opened); after the 4th, the replay leaves every chapter open instead (gameFree)
     leaving=null;pieces.forEach(p=>{p.focus=false});   // (a hovered or just-clicked piece isn't snapped back to 3D: its turn eases back on its own spring, since nothing can be hovered during the rewind; snapping it made the bottom piece jolt)
     pieces.forEach(p=>{p.dk0=p.dk||0});   // dimmed pieces (the game) fade back to full strength (RW_BRIGHT ms) while the pieces start rising
@@ -1378,15 +1445,44 @@ const Hero = (()=>{
         else{if(!rewind.feAt)rewind.feAt=now;v=-(T.rewindSpeed+(RW_FAST-T.rewindSpeed)*k)*(flyOut?RW_END:1)*eIO(clamp((now-rewind.feAt)/(flyOut?RW_END_IN:RW_RISE_IN)))}}   // then the pieces start rising slowly and gather speed (RW_RISE_IN ms), while the dimmed ones fade back in (RW_BRIGHT ms)
       else{const D=RW_DRAG;v=e<D?rewind.v0*(1-eIO(e/D)):-T.rewindSpeed*eIO(clamp((e-D)/RW_RAMP))}
       if(v<0&&rewind.top==null&&rewind.tau<=T.expl+T.explD)rewind.top=rewind.tau;   // where the rise began (the game's own replay fades the dimmed pieces back by how far they've risen from here)
-      rewind.tau+=v*Math.max(0,now-rewind.prev);rewind.prev=now;t=rewind.tau;swayClk=rewind.clk0+(now-rewind.at);   // (from the real moment REPLAY was pressed, not the rewind's start point)
-      if(!openAt&&t<=T.lock+OPEN_LEAD)openAt=now;   // the circle starts coming apart while it's still tilting back to flat
-      if(t<=T.lock){rewind=null;freeLay=gameFree;if(tagResetDue){tagResetDue=false;window.tagReset()}if(freeLay&&window.tagEnd)window.tagEnd();loopClk=0;openMode=true;flatAt=now;start=openAt+T.openD+T.openHold-T.lock;t=now-start;   // (closes again once opened + held)   // part 2: open up, close again, on as normal
+      const ezm=END_ZOOM&&flyOut&&!EZ_RISE,ezr=END_ZOOM&&flyOut&&EZ_RISE;   // END_ZOOM: the game's own replay. ezm: rewinds to the flat circle, opens and closes, then tilts and zooms out; ezr (EZ_RISE): the rise eases to a stop at the top, all four joined, and the zoom starts as it slows
+      if(ezr&&!rewind.dec&&v<0&&rewind.tau<=ezStop()+EZ_DEC){const D=Math.max(0,rewind.tau-ezStop());rewind.dec={at:now,t0:rewind.tau,D,Td:Math.max(1,2*D/Math.max(.2,-v))}}
+      if(ezr&&rewind.dec){const x=clamp((now-rewind.dec.at)/rewind.dec.Td);rewind.tau=rewind.dec.t0-rewind.dec.D*(1-(1-x)*(1-x))}
+      else rewind.tau+=v*Math.max(0,now-rewind.prev);
+      // EZ_RISE: the zoom out runs while the tower assembles: from the moment the pieces start rising, its progress follows
+      // the rise (eZoom of how far it has come), done EZ_ZEND of the way through it
+      if(ezr&&!ez&&rewind.top!=null){ez={at:now,top:rewind.top,w:0};ezZ={t0:now}   /* v694: the zoom starts with the rise (v676-693: held still until the first drop) */}
+      if(ezr&&ez&&ez.top!=null)ez.w=ezZ&&ezZ.D1?clamp(ezLz(now)/ezZ.D1):0;   /* v669: the one zoom (ezLz); was eZoom of the rise's progress from EZ_ZSTART to EZ_ZEND */   // (the pieces start rising first: the zoom starts EZ_ZSTART of the way through the rise)   // (it ends EZ_ZEND of the way through the rise, so the whole pattern is in view while the wave sweeps in; it ended where the last slow-down starts, but then the wave began while still zoomed in, off screen)
+      // ... and the falling wave starts (right to left, the rightmost column on screen first) once the zoom is EZ_FALL_W out
+      // (timed so the wave reaches the middle column exactly as the zoom ends: the circle lines up and drops at once. remTo:
+      //  ms until the rewind reaches a point of the timeline, from the current speed and the final slow-down, EZ_DEC)
+      if(ezr&&ez&&!ez.clk&&!reduce){const L0=BG_HOLD-EZ_LEAD+bgColMin*BG_WAVE_X,need=BG_HOLD-L0+EZ_PRE,tz=ez.top-EZ_ZEND*(ez.top-ezStop()),d0=ezStop()+EZ_DEC;
+        const inDec=(T0,D,Td,tg)=>Td*(1-Math.sqrt(clamp(1-(T0-tg)/Math.max(1,D))));   // the slow-down: tau = T0 - D(1 - (1 - x)^2) over Td ms
+        let rem=1e9;
+        if(rewind.dec)rem=inDec(rewind.dec.t0,rewind.dec.D,rewind.dec.Td,tz)-(now-rewind.dec.at);
+        else if(v<0&&rewind.feAt){   // the rest of the rise simulated ahead (its speed-up, RW_END_IN, and the RW_FAST boost easing off), then the slow-down: the current speed alone ran long while it was still speeding up
+          const fe=T.expl+T.explD,spd=(tau,tr)=>(T.rewindSpeed+(RW_FAST-T.rewindSpeed)*eIO(clamp((tau-(fe-RW_FAST_TO))/(RW_FAST_TO-RW_FAST_FROM))))*RW_END*eIO(clamp(tr/RW_END_IN));
+          let tau=rewind.tau,tr=now-rewind.feAt,ms=0;while(tau>tz&&tau>d0&&ms<8000){tau-=Math.max(.01,spd(tau,tr))*8;tr+=8;ms+=8}
+          rem=tau<=tz?ms:ms+inDec(d0,EZ_DEC,2*EZ_DEC/Math.max(.05,spd(tau,tr)),tz)}
+        if(rewind.dec&&now-rewind.dec.at>=rewind.dec.Td){ez.clk=true;loopClk=BG_HOLD+EZ_PRE;   /* v675: started the moment the circle is fully joined and at rest (no prediction, which could run early so it came apart before it had closed); the columns to its right start mid-cycle, off screen */}}   // (the zoom mostly done, so the rightmost columns are in view as they drop; the middle column follows in its turn, about 0.64 s later on a 1440 px screen. Timing it from the landing, EZ_EARLY / EZ_AFTER, started the wave while still zoomed in, off screen)
+      rewind.prev=now;t=rewind.tau;swayClk=rewind.clk0+(now-rewind.at);   // (from the real moment REPLAY was pressed, not the rewind's start point)
+      if(!ezr&&!openAt&&t<=T.lock+OPEN_LEAD)openAt=now;   // the circle starts coming apart while it's still tilting back to flat
+      if(t<=T.lock){rewind=null;freeLay=ezm?false:gameFree;ezRun=ezm;if(tagResetDue){tagResetDue=false;window.tagReset()}if(freeLay&&window.tagEnd)window.tagEnd();loopClk=0;openMode=true;flatAt=now;start=openAt+T.openD+T.openHold-T.lock;t=now-start;   // (closes again once opened + held)   // part 2: open up, close again, on as normal
         setOpen(!isNarrow(),false)}   // the menu is back to its launch state (open on wide screens), so it slides in again at the end
+      // EZ_RISE: once the zoom has finished and the circle is at rest, the end page takes over (as below)
+      if(ezr&&rewind&&ez&&rewind.dec&&now-rewind.dec.at>=rewind.dec.Td&&ez.w>=1){const ck=ez.clk;rewind=null;ez=null;ezW=0;ezShown=true;ezShownAt=now;freeLay=true;if(window.tagEnd)window.tagEnd();
+        if(!ck)loopClk=BG_HOLD-EZ_LEAD+bgColMin*BG_WAVE_X;openMode=true;openAt=0;flatAt=now;start=now-freeT0();t=freeT0();setOpen(!isNarrow(),false)}
     }else{t=reduce?T.end+(now-start):now-start;swayClk=t}
+    // END_ZOOM: once the circle has closed again it tilts into 3D (EZ_TILT) as the view zooms out (EZ_D); when the zoom has
+    // finished the end page takes over (the pattern's middle circle replaces the pieces): the drops start (EZ_LEAD, from the
+    // rightmost column on screen) and the title, nav and buttons show from the middle out (freeT0)
+    if(ezRun&&!rewind){if(!ez&&t>=T.turn)ez={at:now};
+      if(ez&&now-ez.at>=EZ_D){const ck=ez.clk;ezRun=false;ez=null;ezW=0;ezShown=true;ezShownAt=now;freeLay=true;if(window.tagEnd)window.tagEnd();
+        if(!ck)loopClk=BG_HOLD-EZ_LEAD+bgColMin*BG_WAVE_X;openMode=true;openAt=0;flatAt=now;start=now-freeT0();t=freeT0()}}
     // once the tower is built and the sidebar is in: the chapters' outlines in the sidebar each run one lap, in turn
     if(!lapDone&&!rewind&&!leaving&&t>T.logo+T.sideIn*.8){lapDone=true;if(!reduce)document.dispatchEvent(new Event("tower-ready"))}
     frame(t);
-    const navAt=rewind&&!rewind.v0?T.expl+T.explD:freeLay?freeT0():T.logo;   // replay from the settled tower: the nav and tagline fade out as soon as the pieces start rising (not when the timeline gets back to T.logo)
+    const navAt=ezRun?Infinity:rewind&&!rewind.v0?T.expl+T.explD:freeLay?freeT0():T.logo;   // replay from the settled tower: the nav and tagline fade out as soon as the pieces start rising (not when the timeline gets back to T.logo)
     replayBtn.classList.toggle("gone",t<navAt||(isNarrow()&&sideOpen));   // appears with the sidebar; hidden while the menu is open below 1000 px
     sideEl.classList.toggle("on",t>T.logo);
     // clicking a piece: the menu goes away (slides out / rolls up and fades, with its tab and the narrow-screen logo button);
@@ -1398,7 +1494,7 @@ const Hero = (()=>{
     if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
     if(zoomCta)zoomCta.classList.toggle("gone",t<navAt||freeLay);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click (not on the game-done screen: it's under the title there)
     if(tagHeadEl)tagHeadEl.classList.toggle("mid",freeLay);   // the game done: the title BRAND / [DIS]ASSEMBLY sits in the middle (it's hidden whenever this changes)
-    if(!freeLay||rewind)tagInDone=false;else if(t>=navAt&&!tagInDone){tagInDone=true;window.tagIn&&window.tagIn()}   // the end page's title scrambles in as the page starts showing (tagIn, end of file)
+    if(!freeLay||rewind)tagInDone=false;else if(t>=navAt&&!tagInDone&&!(ezShown&&!reduce&&!ezTitleAt)){tagInDone=true;window.tagIn&&window.tagIn(ezShown&&!reduce?{once:true,onDone:()=>{if(ezShown&&freeLay)Hero.restart()}}:undefined)}   // (v693: after the end transition: scrambles in once, then the title sequence plays again)   // the end page's title scrambles in as the page starts showing (tagIn, end of file)
     if(tagCountEl){const off=!GAME||gameFree||freeLay||t<navAt;tagCountEl.classList.toggle("gone",off);   // the game's counter, under the tagline: which chapter is up (01/04 ... 04/04); fades with the nav on a click
       const nD=gameEnding||rewind&&flyOut?ORDER.length:gameAt,txt=String(nD).padStart(2,"0")+"/"+String(ORDER.length).padStart(2,"0");if(tagCountEl.textContent!==txt)tagCountEl.textContent=txt;   // chapters done: 00/04 ... 04/04 (04/04 through the finale, until it fades with the nav)
       const cc=nD?pieces.find(q=>q.id===ORDER[nD-1]).ink:"";if(tagCountEl._c!==cc){tagCountEl.style.color=cc;tagCountEl._c=cc}   // in the color of the chapter just completed (grey at 00)
@@ -1429,6 +1525,15 @@ const Hero = (()=>{
       if(rvl<1){const b=el.getBoundingClientRect(),d=Math.hypot(b.left+b.width/2-innerWidth/2,b.top+b.height/2-innerHeight/2)/hd;el.style.opacity=clamp((rvl*(1+REV_EDGE)-d)/REV_EDGE);el.style.transition="none";continue}
       el.style.opacity=navOut&&!keep?1-navOut:"";   // (the wordmark bottom left and the bottom feather don't fade on a click)
       el.style.transition=navOut&&!keep?(id==="altBar"?"width .7s cubic-bezier(.3,0,.2,1)":"none"):""}   // (their CSS opacity transition would make the fade lag behind)   // alternate look's circle + menu (top left) and wordmark (bottom left): with the buttons
+    // END_OUT: the title (and the buttons and divider under it) fade in only once the pattern has mostly faded away
+    if(ezShown&&!reduce&&!ezTitleAt&&endK()>=END_TITLE_K)ezTitleAt=performance.now();
+    if(ezShown&&!reduce){const ta=ezTitleAt?eIO(clamp((performance.now()-ezTitleAt)/END_TITLE_IN)):0;if(tagHeadEl){const o=tagHeadEl.style.opacity===""?1:+tagHeadEl.style.opacity;tagHeadEl.style.opacity=String(Math.min(o,ta));tagHeadEl.style.transition="none"}
+      for(const el of [tagCta,tagAbout,tagHome,tagPortfolio,tagRule])if(el){el.classList.add("gone");el.style.opacity="0"}}   // (v693: just the title, no divider or buttons)
+    homeEl.classList.toggle("endsolo",!!(ezShown&&!reduce));
+    // v695: the credit under the title: the two centered together on the screen; it fades in a little after the title
+    {const ec=document.getElementById("endCredit");if(ec&&ezShown&&!reduce&&tagHeadEl){const fs=parseFloat(getComputedStyle(tagHeadEl).fontSize)||40,gap=fs*.55,tH=tagHeadEl.offsetHeight,cH=ec.offsetHeight,sh=(gap+cH)/2;
+      homeEl.style.setProperty("--endShift",sh.toFixed(1)+"px");ec.style.top=(homeEl.clientHeight/2-sh+tH/2+gap).toFixed(1)+"px";
+      ec.style.opacity=String(ezTitleAt?eIO(clamp((performance.now()-ezTitleAt-END_CREDIT_LAG)/END_TITLE_IN)):0)}}
     if(burgerEl){burgerEl.classList.toggle("gone",t<navAt);burgerEl.style.opacity=navOut?1-navOut:"";
       if(navOut||t<navAt)document.dispatchEvent(new Event("burger-close"))}
     {const q=sideProg(t)*(1-navOut);
@@ -1513,7 +1618,7 @@ const Hero = (()=>{
     // game starts over from STRATEGY and the intro plays from the start. (Before: it replayed like the old REPLAY button.)
     restart(){if(reduce){replayBtn.click();return}
       if(homeEl.classList.contains("restarting"))return;homeEl.classList.add("restarting");
-      setTimeout(()=>{gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;tagResetDue=false;tagInDone=false;loopClk=0;
+      setTimeout(()=>{gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezRun=false;tagResetDue=false;tagInDone=false;loopClk=0;
         pieces.forEach(p=>{p.dk=0;p.dk0=0;p.gk=0});if(window.tagReset)window.tagReset();
         show(true);setOpen(!isNarrow(),false);
         // (the nav and the end page's pieces start hidden, as on a fresh load; the intro shows them again at its own moment, it
@@ -1549,7 +1654,7 @@ const Hero = (()=>{
         if(t>=endAt){c.remove();return}
         requestAnimationFrame(step)};
       requestAnimationFrame(step)},
-    reset(){gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;tagResetDue=false;tagInDone=false;loopClk=0;
+    reset(){gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezRun=false;tagResetDue=false;tagInDone=false;loopClk=0;
       pieces.forEach(p=>{p.dk=0;p.dk0=0;p.gk=0});if(window.tagReset)window.tagReset()},   // the game back to its start (STRATEGY), without showing anything
     // a chapter is hovered in the sidebar: its piece shows its hover state too
     menuHover(id,on){const p=pieces.find(q=>q.id===id);if(p)p.menuHov=on},
@@ -2040,7 +2145,7 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
   const el = document.getElementById("tagHead"); if (!el) return;
   const OLD = el.innerHTML;
   const NEW = ["BRAND", "[DIS]ASSEMBLED"], NEW_C = ["dddddd", "lllllddddddddd"];   // per letter: d = darker grey, l = lighter
-  const TAG_STEP = 30, TAG_SCR = 280, TAG_CYCLE = 50, TAG_LAG = 2, TAG_FLASH = 900;   // (the replay now starts with the scramble; it started TAG_GO = 150 ms into the flash, then 450; before that after it + 150 ms, TAG_AFTER)   // ms (TAG_LAG: letters)
+  const TAG_STEP = 25, TAG_SCR = 230, TAG_CYCLE = 50, TAG_LAG = 2, TAG_FLASH = 760; const TAG_GO = 200;   // (were 30 / 280 / 900 / 250; TAG_FLASH = the .tflash animation in style.css, 2 x .38 s)   // (the replay now starts with the scramble; it started TAG_GO = 150 ms into the flash, then 450; before that after it + 150 ms, TAG_AFTER)   // ms (TAG_LAG: letters)
   const kern = w=>w.replace("[", '<b class="tb-o">[</b>').replace("]", '<b class="tb-c">]</b>');
   const finalHTML = '<span class="tag-dark">BRAND</span><br>' + kern("[DIS]") + '<span class="tag-dark">ASSEMBLED</span>';
   const endHTML = '<span class="tag-dark">BRAND</span><br>' + kern("[DIS]") + '<span class="tag-dark">ASSEMBLY</span>';   // the end screen's title (in the middle)
@@ -2058,8 +2163,8 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
   // the phrase to its end (IN_FIRST, IN_STEP). After that each of the two words scrambles again every so often (RE_EVERY,
   // each on its own schedule, RE_AT): all its letters cycle, then settle left to right (RE_FIRST, RE_STEP), quicker than
   // the first time. Each letter is its own element (kept), so nothing shifts. Called from Hero (tagIn) when the end page starts showing.
-  window.tagIn = ()=>{
-    stop();
+  window.tagIn = (opt)=>{   // opt (v693, the end transition): {once: scramble in once, no later rounds; onDone: called END_HOLD ms after it has settled}
+    stop();const once = !!(opt && opt.once), END_HOLD = 1200;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches){ el.innerHTML = endHTML; return; }
     const END = ["BRAND", "[DIS]ASSEMBLY"], END_C = ["ddddd", "llllldddddddd"];
     const IN_FIRST = 400, IN_STEP = 130;   // ms: the first scramble: the first letter settles after IN_FIRST, then one more every IN_STEP, through the whole phrase (about 2.6 s)
@@ -2082,9 +2187,9 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
       const bl = window.bgLoop ? window.bgLoop() : null, clk = bl ? bl.clk : e;
       const NL0 = END[0].length + END[1].length, reStep = bl && bl.dur > 2*RE_FIRST ? (bl.dur - 2*RE_FIRST) / (NL0 - 2) : RE_STEP,   // (each round ends as the drop on the leftmost side ends: its last letter settles at bl.dur)
         t1 = RE_FIRST + (END[0].length - 1)*reStep, rEnd = t1 + RE_FIRST + (END[1].length - 1)*reStep;   // BRAND scrambles first and settles; [DIS]ASSEMBLY only starts scrambling as BRAND's last letter settles (t1)
-      if (!firstDone && e >= D0){ firstDone = true; fdClk = clk; }
+      if (!firstDone && e >= D0){ firstDone = true; fdClk = clk; if (once && opt.onDone) setTimeout(opt.onDone, END_HOLD); }
       let rs = null, rid = null;   // the current round: ms since it started (it starts as a drop starts, every RE_FALLS drops, and only after the first scramble)
-      if (firstDone && bl){ const f = Math.floor((clk - bl.hold) / bl.P), fe = f - (((f % RE_FALLS) + RE_FALLS) % RE_FALLS), s = bl.hold + fe * bl.P;
+      if (firstDone && bl && !once){ const f = Math.floor((clk - bl.hold) / bl.P), fe = f - (((f % RE_FALLS) + RE_FALLS) % RE_FALLS), s = bl.hold + fe * bl.P;
         if (fe >= 0 && s >= fdClk){ rs = clk - s; rid = fe; } }
       END.forEach((L, li)=>{
         for (let i = 0; i < L.length; i++, k++){
@@ -2104,7 +2209,7 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
       void mid.offsetWidth; mid.classList.add("tflash"); timers.push(setTimeout(()=>{ mid.classList.remove("tflash"); mid.classList.add("gone"); veil.classList.remove("on"); el.classList.remove("tbusy"); }, TAG_FLASH)); };
     if (reduce){ flash(); return; }
     mid.classList.remove("gone"); veil.classList.add("on");
-    el.classList.add("tbusy"); done();   // the replay starts right away; the scramble and flashes play while the pieces rise (slower, RW_END)
+    el.classList.add("tbusy"); timers.push(setTimeout(done, TAG_GO));   // the replay starts TAG_GO ms into the scramble, easing in slowly (RW_END_IN), so the scramble and the flashes play while the pieces start rising (it started as the flashes started, then after the first flash, then after both; at first right away)
     // the old lines, and each one's color (line 1 lighter, line 2 darker), from the tagline as it is now
     const tmp = document.createElement("div"), oldT = el.innerHTML.split(/<br\s*\/?>/i).map(h=>{ tmp.innerHTML = h; return tmp.textContent.replace(/\u00a0/g, " ").trim(); }), oldC = ["l", "d"];
     const lines = NEW.map((t, li)=>({ t, c: NEW_C[li], o: oldT[li] || "", oc: oldC[li], n: Math.max(t.length, (oldT[li] || "").length) }));
