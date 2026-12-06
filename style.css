@@ -725,3 +725,4 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 @media (max-width:699.98px){#home .ab-title{font-size:11px}}   /* (11 px like the headings there) */
 @media (min-width:700px){#home .about .ab-author p{font-size:13px}}   /* the author line the same size as the chapter descriptions (13 px; was 14 px like the lead); under 700 px it stays 11 px */
 @media (min-width:700px){#home .about .ab-lead{font-size:13px}}   /* the lead paragraph (ABOUT THE BOOK) 13 px too, like the chapter descriptions and the author line (was 14 px); under 700 px it stays 11 px */
+#home .tag-box rect{fill:var(--bg)}   /* the end page outline around BRAND / [DIS]ASSEMBLY: filled solid with the page color, so nothing shows through (was 55%) */

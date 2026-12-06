@@ -1685,7 +1685,7 @@ document.querySelectorAll(".alt-mark").forEach(a=>a.addEventListener("click",e=>
 // again, like the wordmark: on the game's end page (Hero.restart()) and from the About page (reset, then the link home plays
 // the full intro); mid-game on the home page it does nothing
 document.querySelectorAll('.burger-menu a[href="#"], #tagHome').forEach(a=>a.addEventListener("click",e=>{
-  if (current === "about"){ Hero.reset(); playIntro = true; return; }
+  if (current === "about"){ e.preventDefault(); Hero.reset(); playIntro = true; pageFade(""); return; }   // (fading out first, like the end page's HOME: pageFade)
   if (current !== "home" || !Hero.done()) return;
   e.preventDefault(); Hero.restart();
 }));
@@ -2439,3 +2439,21 @@ function altK(){ const w = document.getElementById("home").clientWidth || innerW
 {const setAk = ()=>{ const b = document.getElementById("altBar"); if (b && b.offsetParent) return;   // (while the bar is shown, its fit() sets --ak to its own scale)
     document.getElementById("home").style.setProperty("--ak", altK().toFixed(4)); };
   addEventListener("resize", setAk); setAk();}
+
+// going between the home page and the About page (ABOUT from the home page, HOME from the About page): everything on the
+// home view fades out first, the same fade as the end page's HOME (#home.restarting, RESTART_OUT ms), then the page
+// switches and its own entrance plays (the About page's grid and text fading in; the home page's intro from the start).
+// Before, the switch happened at once and looked jumpy. Not with reduced motion; the browser's back button still switches at once.
+function pageFade(h){
+  const home = document.getElementById("home");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || home.classList.contains("restarting")){ location.hash = h; return; }
+  home.classList.add("restarting");
+  setTimeout(()=>{
+    addEventListener("hashchange", ()=>requestAnimationFrame(()=>home.classList.remove("restarting")), {once:true});
+    location.hash = h;
+  }, 450);
+}
+document.querySelectorAll('a[href="#about"]').forEach(a=>a.addEventListener("click", e=>{
+  if (current !== "home" || (typeof ABOUT_FLY !== "undefined" && ABOUT_FLY)) return;
+  e.preventDefault(); document.dispatchEvent(new Event("burger-close")); pageFade("about");
+}));
