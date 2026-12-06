@@ -2449,7 +2449,12 @@ function pageFade(h){
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || home.classList.contains("restarting")){ location.hash = h; return; }
   home.classList.add("restarting");
   setTimeout(()=>{
-    addEventListener("hashchange", ()=>requestAnimationFrame(()=>home.classList.remove("restarting")), {once:true});
+    addEventListener("hashchange", ()=>{
+      // (going home: the nav pieces start hidden, as on a fresh load; the intro shows them again at its own moment, it sets
+      // them every frame. Without this they flashed up for a moment, released from the About page's forced visibility.)
+      if (!h) for (const id of ["altBar","altMark","copyLine","zoomCta","tagHead","tagCount","bottomFade","skipGame"]){ const el = document.getElementById(id); if (el) el.classList.add("gone"); }
+      requestAnimationFrame(()=>requestAnimationFrame(()=>home.classList.remove("restarting")));   // (two frames: after the intro's first frame)
+    }, {once:true});
     location.hash = h;
   }, 450);
 }
