@@ -1685,7 +1685,7 @@ document.querySelectorAll(".alt-mark").forEach(a=>a.addEventListener("click",e=>
 // again, like the wordmark: on the game's end page (Hero.restart()) and from the About page (reset, then the link home plays
 // the full intro); mid-game on the home page it does nothing
 document.querySelectorAll('.burger-menu a[href="#"], #tagHome').forEach(a=>a.addEventListener("click",e=>{
-  if (current === "about"){ e.preventDefault(); Hero.reset(); playIntro = true; pageFade(""); return; }   // (fading out first, like the end page's HOME: pageFade)
+  if (current === "about"){ e.preventDefault(); pageFade("", ()=>{ Hero.reset(); playIntro = true; }); return; }   // (fading out first, like the end page's HOME: pageFade)
   if (current !== "home" || !Hero.done()) return;
   e.preventDefault(); Hero.restart();
 }));
@@ -2444,9 +2444,9 @@ function altK(){ const w = document.getElementById("home").clientWidth || innerW
 // home view fades out first, the same fade as the end page's HOME (#home.restarting, RESTART_OUT ms), then the page
 // switches and its own entrance plays (the About page's grid and text fading in; the home page's intro from the start).
 // Before, the switch happened at once and looked jumpy. Not with reduced motion; the browser's back button still switches at once.
-function pageFade(h){
+function pageFade(h, before){
   const home = document.getElementById("home");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || home.classList.contains("restarting")){ location.hash = h; return; }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || home.classList.contains("restarting")){ if (before) before(); location.hash = h; return; }
   home.classList.add("restarting");
   setTimeout(()=>{
     addEventListener("hashchange", ()=>{
@@ -2455,6 +2455,7 @@ function pageFade(h){
       if (!h) for (const id of ["altBar","altMark","copyLine","zoomCta","tagHead","tagCount","bottomFade","skipGame"]){ const el = document.getElementById(id); if (el) el.classList.add("gone"); }
       requestAnimationFrame(()=>requestAnimationFrame(()=>home.classList.remove("restarting")));   // (two frames: after the intro's first frame)
     }, {once:true});
+    if (before) before();   // (e.g. HOME: the game reset, only once the page has faded out)
     location.hash = h;
   }, 450);
 }
