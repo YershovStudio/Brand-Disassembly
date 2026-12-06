@@ -1516,7 +1516,11 @@ const Hero = (()=>{
       setTimeout(()=>{gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;tagResetDue=false;tagInDone=false;loopClk=0;
         pieces.forEach(p=>{p.dk=0;p.dk0=0;p.gk=0});if(window.tagReset)window.tagReset();
         show(true);setOpen(!isNarrow(),false);
-        requestAnimationFrame(()=>homeEl.classList.remove("restarting"))},RESTART_OUT)},
+        // (the nav and the end page's pieces start hidden, as on a fresh load; the intro shows them again at its own moment, it
+        // sets them every frame; and the fade lifts only after two frames, once the intro has drawn: lifting it after one,
+        // they could show for a moment, which looked jumpy, like the About page's HOME did)
+        for(const id of ["altBar","altMark","copyLine","zoomCta","tagHead","tagCount","bottomFade","skipGame","tagCta","tagHome","tagAbout","tagPortfolio","tagRule","tagBox"]){const el=document.getElementById(id);if(el)el.classList.add("gone")}
+        requestAnimationFrame(()=>requestAnimationFrame(()=>homeEl.classList.remove("restarting")))},RESTART_OUT)},
     hide(){running=false;cancelAnimationFrame(raf)},
     done(){return gameFree||freeLay||gameEnding},   // the game is finished (its end page is showing, or on its way)
     // opening the About page from the home page: the four pieces spin in from the four sides of the screen and close in the
