@@ -736,3 +736,14 @@ html.home-on body{position:fixed;inset:0;min-height:0}
 .end-credit{display:none}
 #home.endsolo .end-credit{display:block;position:absolute;left:50%;transform:translateX(-50%);margin:0;z-index:2;white-space:nowrap;pointer-events:none;font-family:"Proto Mono",monospace;font-weight:400;font-size:clamp(11px,6px + .6vw,15px);letter-spacing:-.05em;word-spacing:-.25em;color:#b3b0aa;opacity:0}
 #home.endsolo .tag-head.mid{top:calc(50% - var(--endShift,0px))!important}
+/* v696: the finale title flashes 3 times, slower (0.6 s each; TAG_FLASH = 1800 in script.js); the replay still starts TAG_GO into the scramble */
+#home .tag-head.tflash,#home .tag-head.tflash *{animation:tagFlash .6s cubic-bezier(.45,0,.35,1) 3}
+/* v698: the end screen (the title + credit alone) has no wordmark / copyright bottom left */
+#home.endsolo #altMark,#home.endsolo #copyLine{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+/* v699: the finale title (middle) flashes orange and back the whole time it scrambles, driven by script.js (--fk, 0 to 1 and back every 0.6 s) */
+#home .tag-head.mid.fin.jflash{color:color-mix(in srgb,var(--orange) calc(var(--fk,0)*100%),var(--line))}
+#home .tag-head.mid.fin.jflash .tag-dark{color:color-mix(in srgb,var(--orange) calc(var(--fk,0)*100%),var(--ink))}
+/* v702: the end screen's title and "Assembled by" flash orange twice together once the credit is in (.eflash, set by tagIn) */
+#home .tag-head.eflash,#home .tag-head.eflash *,#home .end-credit.eflash{animation:tagFlash .7s cubic-bezier(.45,0,.35,1) 1}   /* v703: one flash, as the credit appears (was 2 x .45 s) */
+/* v718: no top-left nav (circle + menu) on the end screen either */
+#home.endsolo #altBar{opacity:0!important;visibility:hidden!important;pointer-events:none!important}

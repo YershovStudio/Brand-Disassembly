@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRAND [DIS]ASSEMBLY: FALLING CIRCLES</title>
+<link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png?v=1" type="image/png" sizes="32x32">
+<link rel="icon" href="favicon-192.png?v=1" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<link rel="preload" href="fonts/ProtoMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+@font-face{font-family:"Proto Mono";src:url("fonts/ProtoMono-Regular.ttf") format("truetype");font-weight:400}
+html,body{margin:0;height:100%;overflow:hidden;background:#fdfcf7}
+canvas{display:block;width:100vw;height:100vh}
+.nocursor,.nocursor *{cursor:none}
+.rpanel{position:fixed;top:16px;left:16px;z-index:5;background:rgba(253,252,247,.94);border:1px solid #cdcac4;border-radius:8px;padding:12px 14px;font:12px/1.6 "Proto Mono",ui-monospace,monospace;color:#5f5e5b;display:flex;flex-direction:column;gap:4px;min-width:220px}
+.rpanel label{display:flex;justify-content:space-between;gap:10px}
+.rpanel input{width:80px;font:inherit}
+.rpanel button{margin-top:6px;font:inherit;padding:4px 10px;cursor:pointer}
+#rmsg{max-width:260px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script src="fonts/proto-mono-regular-paths.js?v=2"></script>
+<script src="motion.js?v=2"></script>
+</body>

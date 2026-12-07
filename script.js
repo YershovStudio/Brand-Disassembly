@@ -112,6 +112,7 @@ let pendingFlash = null;
 // start from exactly there and grow into place (it's the same circle, simplified)
 let logoFrom = null;
 const Hero = (()=>{
+  const REC=window.__REC||null;   // (v725: index.html?record: recording the intro to MP4, record.js; no game, labels or grid, the tower centered)
   const cv = document.getElementById("hero"); let ctx = cv.getContext("2d");
   // a piece that's fading (flying in, or fading out on a click) is drawn solid on its own layer and the layer is faded
   // as a whole: drawn straight onto the canvas at partial opacity, its stacked thickness layers showed through each
@@ -252,6 +253,7 @@ const Hero = (()=>{
   // each chapter's label (line, name, description) starts as its piece lands in its spot (a touch before it stops)
   pieces.forEach(p=>{p.labAt=T.expl+T.split+T.stage(p.order)+T.dropD-120});
   const ALT_NAMES_AT=Math.max(...pieces.map(p=>p.labAt)),ALT_NAMES_IN=600;   // alternate look: the names on the pieces all fade in together as the last piece lands
+  if(REC)REC.end=Math.max(...pieces.map(p=>p.labAt))+120;   // (the moment the last piece has landed; record.js keeps going REC.tail ms past it)
   T.labels=Math.min(...pieces.map(p=>p.labAt));T.settled=T.expl+T.explD+300;
   // when the last description has finished typing (labels start 160 ms apart, letters 22 ms apart)
   T.done=Math.max(...pieces.map(p=>p.labAt+T.labelD*.8+[...p.ch].length*T.chStep+90));   // last chapter name typed
@@ -285,11 +287,12 @@ const Hero = (()=>{
   const ezCalm=()=>ez&&ez.top!=null&&rewind?1-eIO(clamp((ez.top-rewind.tau)/Math.max(1,ez.top-ezStop()))):1;
   const FLOAT={x:3,y:4.5,px:5.3,py:4.1};   // amplitude (px) and period (s) of the drift
   // seed: a number that gives each floating thing its own rhythm; k scales the amplitude
+  const qP=P=>REC&&REC.loop?REC.loop/Math.max(1,Math.round(REC.loop/P)):P;   // (v728, record.js's tower loop: each drift period rounded so it divides the loop's length, REC.loop s, so the video loops seamlessly)
   const floatAt=(seed,t,k=1,t0=T.expl+T.explD,dur=1000,ease=eIO)=>{if(reduce)return [0,0];
     // during a rewind the drift isn't wound back along the timeline (it snapped back): it just calms down gently in
     // real time (RW_FLOAT ms) from wherever it was, so the pieces float back into the circle naturally
     const a=k*(rewind?ease(prog(rewind.clk0,t0,dur))*(1-eIO(clamp((performance.now()-rewind.at)/RW_FLOAT)))*ezCalm():ease(prog(t,t0,dur))),s=performance.now()/1000;
-    return [a*FLOAT.x*Math.sin(2*Math.PI*s/(FLOAT.px*(1+.13*Math.sin(seed*7.1)))+seed),a*FLOAT.y*Math.sin(2*Math.PI*s/(FLOAT.py*(1+.11*Math.cos(seed*5.3)))+seed*1.37)]};
+    return [a*FLOAT.x*Math.sin(2*Math.PI*s/qP(FLOAT.px*(1+.13*Math.sin(seed*7.1)))+seed),a*FLOAT.y*Math.sin(2*Math.PI*s/qP(FLOAT.py*(1+.11*Math.cos(seed*5.3)))+seed*1.37)]};
   const SWING=20,SWING_T=.9,SWING_BACK=1.1;   // px: how far the pieces swing on to the right as the sidebar comes to rest; s: the push out; s: the glide back
   const BOX_SWING=1.15,BOX_SWING_LAG=180;
   const SWAY_TAIL=700;   // ms the fall's sway carries on past the landing, dying away while the idle drift swells in (was 250)
@@ -563,9 +566,11 @@ const Hero = (()=>{
   // start that keeps speeding up), from the tower's circle (Z0 = S / gP) through the pattern's size (Z = 1, where the real circle
   // lines up, ezZ.tLine) on to END_Z; from Z = 1 on, everything fades to the page (endK); the title fades in once the fade is
   // END_TITLE_K of the way (ezTitleAt), over END_TITLE_IN
-  let ezShownAt=0,ezZ=null,ezTitleAt=0;const END_Z=.2,EZ_ZT=10000,EZ_ZIN=300,EZ_P=1.6,EZ_A=.8,EZ_Q=7,END_TITLE_K=.75,END_TITLE_IN=1200,END_CREDIT_LAG=500;
-  const ezLz=n=>{if(!(ezZ&&ezZ.D1))return 0;const u=clamp((n-ezZ.t0)/EZ_ZT);return ezZ.Dt*(EZ_A*Math.pow(u,EZ_P)+(1-EZ_A)*Math.pow(u,EZ_Q))};   // (v685: EZ_A of it on the gentle EZ_P curve, the rest on a steep EZ_Q one, so it ramps up harder toward the end)
-  const endK=()=>!reduce&&ezZ&&ezZ.D1&&(ezShown||ez)?clamp(ezLz(performance.now())/ezZ.Dt):0;   // (the fade runs over the whole zoom, gradually, not only from Z = 1)
+  let ezShownAt=0,ezZ=null,ezTitleAt=0,ezSettleAt=0;const END_Z=.2,EZ_ZT=10000,EZ_ZIN=300,EZ_P=1.6,EZ_A=1,EZ_Q=7,END_TITLE_K=.45,END_TITLE_IN=1200,END_CREDIT_IN=400,END_CREDIT_GAP=.4;   /* v702: was 700 / .6 */let endShift=0;   // (END_CREDIT_GAP: from the title's last baseline to the credit's capitals, x the title's size)
+  const EZ_SLOW=.65,EZ_SLOW_IN=1500;   // v709: from the line-up (ezZ.tLine) the zoom eases down to EZ_SLOW of its speed over EZ_SLOW_IN ms (so the title, which waits for the line-up, isn't later)
+  const ezWarp=n=>{const L=ezZ.tLine;if(!L||n<=L)return n;const d=n-L,R=EZ_SLOW_IN,c=1-EZ_SLOW;return L+(d<R?d-c*d*d/(2*R):d-c*(d-R/2))};
+  const ezLz=n=>{if(!(ezZ&&ezZ.D1))return 0;n=ezWarp(n);const u=clamp((n-ezZ.t0)/EZ_ZT);return ezZ.Dt*(EZ_A*Math.pow(u,EZ_P)+(1-EZ_A)*Math.pow(u,EZ_Q))};   // (v685: EZ_A of it on the gentle EZ_P curve, the rest on a steep EZ_Q one, so it ramps up harder toward the end)
+  const END_FADE=8000,endF=()=>{const k=endK();return .55*k+.45*eIO(k)};   /* v707: the fade, gentler: half even, half eased (was eIO(endK()), steeper in the middle); 12 s, was 9 */ const endK=()=>!reduce&&ezZ&&ezZ.D1&&(ezShown||ez)?clamp((performance.now()-ezZ.t0)/END_FADE):0;   // (v703: by time from the zoom's start, over END_FADE ms (eased in and out where it's used), not by the zoom (which sped up, so the fade rushed at the end); was clamp(ezLz/ezZ.Dt), done with the 10 s zoom)   // (the fade runs over the whole zoom, gradually, not only from Z = 1)
   let drag=null,dragClick=false;   // drag: {p, k:"p" (piece) or "b" (its box), x0, y0, moved}
   let downReq=null;   // touch: a finger just went down, the drag starts next frame if it's on a piece
   let W=0,Hh=0,dpr=1,mouse=null,lastNow=performance.now(),start=0,raf=0,running=false;
@@ -578,7 +583,7 @@ const Hero = (()=>{
   const SEAM_MID=0;   // the hole in the middle of the closed 3D circle (units): no walls are drawn showing through it (see the piece drawing in frame()); 0 = off: the middle shows its walls as they are (17 cleared it to the page background; undone)
   const ARROW={gap:2,len:19.5,head:8.25,w:3.15,round:.5,h:10,per:1100,alt:.75};   // the arrow above the chapter to open (px; per in ms)   // (sizes at the tower's size on a 1440 x 900 window; all of it, line width and bounce included, scales with the tower, k = S1 / sRef in frame(); alt is no longer used)
   const ABFLY={stag:70,inD:1000,turn:45,hold:150,outD:900,size:1.06,hole:20,lw:1.8};   // the About transition: ms between the pieces, each one's turn in, how far it turns (degrees, an eighth of a turn), the pause once closed, each one's turn back out, the closed circle's radius (share of half the screen's diagonal: past the corners, so it covers the screen), the filled gap in the middle (units), outline px
-  const GAME=true,LOCK_A=.35,GLOW_PER=2200,GLOW_BLUR=8,GLOW_SPREAD=1.5,GLOW_A=1,GLOW_PASSES=2,GLOW_UP=.3,GLOW_TOP=.5,GAME_REPLAY=0;   // GLOW_*: the glow on the chapter to open (ms per pulse, blur at the peak in px, solid spread in px, strength at the peak)
+  const GAME=!REC,LOCK_A=.35,GLOW_PER=2200,GLOW_BLUR=8,GLOW_SPREAD=1.5,GLOW_A=1,GLOW_PASSES=2,GLOW_UP=.3,GLOW_TOP=.5,GAME_REPLAY=0;   // GLOW_*: the glow on the chapter to open (ms per pulse, blur at the peak in px, solid spread in px, strength at the peak)
   let gameAt=0;   // which chapter (index in ORDER) can be opened now
   let gameFree=false,freeNext=false;   // gameFree: the game is done (all four opened): every chapter can be opened, none dimmed, no glow, until the wordmark resets it
   let gameEnding=false;   // the 4th has zoomed back: the tagline scrambles and flashes (tagFinale, end of file) before the replay; nothing can be opened meanwhile
@@ -639,7 +644,7 @@ const Hero = (()=>{
   const LOOP_IN=1050,LOOP_OUT=1050,LOOP_STAG=200,LOOP_HOLD=600,   // (was 1600 / 1600 / 300 / 900)
   LOOP_GAP=0,LOOP_BACK=700;   // LOOP_BACK: on a reset, the pieces gather back into the circle over this long
   const LOOP_P=3*LOOP_STAG+LOOP_HOLD+LOOP_OUT+LOOP_IN+LOOP_GAP;   // one round
-  let loopClk=0;   // ms of the background loop played (paused while a piece is open, during a reset and with reduced motion)
+  let loopClk=0,labClk0=-Infinity;   // (labClk0, v700: loopClk when the end transition's wave started; the labels between the circles, see LAB_*)   // ms of the background loop played (paused while a piece is open, during a reset and with reduced motion)
   let bgColMin=-3;   // the leftmost column of circles on screen (half cells from the middle; set while the pattern draws)
   const BG_LAND=.75;   // the title's rescramble ends this far into the leftmost column's last drop (its soft landing looks settled before the drop's actual end)
   window.bgLoop=()=>({clk:loopClk,P:BG_HOLD+3*BG_STAG+BG_DROP,hold:BG_HOLD,dur:-bgColMin*BG_WAVE_X+3*BG_STAG+BG_DROP*BG_LAND});   // dur: from the middle column's drop starting to the leftmost column's last piece landing (the wave reaches the left side last)   // (the end page's title rescrambles in step with it: tagIn, end of file)
@@ -669,6 +674,8 @@ const Hero = (()=>{
   // BG_HOVER: a circle sinks this much (of a row) as its pieces land in it, as if from the impact, and springs back up in time
   // for its next drop (bgDip: kicked down at the first landing, deepest BG_DIP_T ms later, then rising, settled before the drop;
   // a piece still falling joins the dip as it lands)
+  const SKIP_LAG=1000;   // v714: SKIP TO END comes in this long after the rest of the nav (ms)
+  const PL_ON=true,PL_W=.34,PL_IN=150,PL_SHOW=850,PL_SET0=900,PL_FL=450,PL_HOLD=100,PL_OUT=300,PL_CYC=50,CAPS="ABCDEFGHIJKLMNOPQRSTUVWXYZ";   // v700: the BRAND / [DIS]ASSEMBLED labels between the columns (PL_W: the [DIS]ASSEMBLED line's width, in cells; ms: fade in, first letter settling, the flash, fade out, scramble cycle)
   const BG_HOVER=.07,BG_DIP_T=140;   // (was 220)
   function bgDip(raw,tau,b){if(raw<BG_HOLD+BG_DROP)return 0;const P=BG_HOLD+3*BG_STAG+BG_DROP,win=P-BG_DROP,s=(((tau-BG_HOLD-BG_DROP)%P)+P)%P;
     if(s>=win)return 0;const u=clamp((tau-BG_HOLD-b*BG_STAG)/BG_DROP),w=u>0&&u<1?bgDown(u):1,x=s/BG_DIP_T;   /* (v682, the dip from the last landing, undone) */
@@ -680,6 +687,7 @@ const Hero = (()=>{
   const bgOn=t=>freeLay&&t>=freeT0();
   const bgUp=()=>Math.round(BG_SHIFT*BG_ROW*bgCellSq())*(GRIDINFO.g||24);   // the pattern's shift up (px, whole grid squares)   // the game done: the background pattern runs from the end page's reveal on
   const blocked=p=>locked(p)||gameEnding;
+  const PGLOW=GAME||!!(REC&&REC.loop);   // (v729, record.js's tower loop: every piece glows as its dot leaves it, not only the chapter to open)
   const locked=p=>GAME&&(freeLay||!gameFree&&ORDER.indexOf(p.id)!==gameAt);   // (the game done, freeLay: all four are shown locked: dimmed, no glow, can't be opened)
   const zoomCta=document.getElementById("zoomCta");   // GET THE BOOK, bottom right: always there once the nav is (stays while a piece is zoomed in)
   document.addEventListener("keydown",e=>{if(e.key==="Escape")zoomBack()});
@@ -731,7 +739,7 @@ const Hero = (()=>{
   const GRID_FADE_FREE=[.25,.8];   // the end page: a stronger, wider fade: full strength only out to 25% of the way to the corners, gone at 80%
   const FADE_X_FREE=.75;   // the end page: the fade is an ellipse, reaching 1/0.75 = 1.33x as far left and right as up and down (grid and falling circles)
   const FADE_Y_MOB=1.6;   // the end page on phones (narrower than ALT_W): the fade reaches 1.6x as far up and down, so it's gentler vertically (grid and falling circles; the home page unchanged)
-  const fadeY=()=>W<ALT_W?(freeLay?FADE_Y_MOB:ez?lerp(1,FADE_Y_MOB,ezW):1):1;   // (END_ZOOM: eases from the home page's fade to the end page's during the zoom)
+  const fadeY=()=>W<ALT_W?(freeLay?FADE_Y_MOB:ez?lerp(1,FADE_Y_MOB,ezW):1):1;   // (END_ZOOM: eases from the home page's fade to the end page's during the zoom)   // (END_ZOOM: eases from the home page's fade to the end page's during the zoom)
   const GRID_FADE_WIDE=[.3,1.1];   // the end page on wider screens (ALT_W and up): less fading toward the corners: full strength out to 30% of the way, gone only past the corners (110%; the corners keep about a quarter strength at 1440 x 900)
   const fadeAB=()=>W>=ALT_W&&(freeLay||ez)?(freeLay?GRID_FADE_WIDE:[lerp(GRID_FADE_FREE[0],GRID_FADE_WIDE[0],ezW),lerp(GRID_FADE_FREE[1],GRID_FADE_WIDE[1],ezW)]):GRID_FADE_FREE;
   // (FADE_SIDE / FADE_TALL, the home page's upright ellipse on smaller screens, were removed: the home page fades exactly like the end page)
@@ -824,6 +832,7 @@ const Hero = (()=>{
   }
 
   function frame(t){
+    if(REC){REC.t=t;REC.busy=!!leaving}
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
     if(!W||!Hh)return;
     // (while rewinding, the moves use eMeet: played backwards they ease into the closed circle without coming to a
@@ -868,7 +877,7 @@ const Hero = (()=>{
     // wide screens: the labels all sit on the right, so center the whole group (tower + labels) rather than the tower alone;
     // the shift eases in with the rise, so the closed circle in the intro is still centered
     let shift=0;
-    if(!narrow&&!freeLay){   // (the game done: no labels, so the tower is centered on its own)
+    if(!narrow&&!freeLay&&!(REC&&!REC.labels)){   // (the game done: no labels, so the tower is centered on its own)
       const right=Math.max(...pieces.map(p=>S*p.lab.x+16+S*130*labK+10+labK*capLayout(p).w)),left=S*T.minX;
       shift=-(left+right)/2*ex}
     let base=sOff+Wa/2;
@@ -910,7 +919,7 @@ const Hero = (()=>{
     // every label and box fades, except the clicked piece's own (wide screens): that one stays, zooming with the camera
     // the game: locked chapters ease down to LOCK_A while they float down (over the second half of their fall, up to their own landing; a replay winds it back as they rise), and the
     // chapter to open eases its glow in (not while it's open) (while the opened one zooms back out, it dims to its locked look and the next chapter brightens, on the same curve)
-    pieces.forEach(p=>{const ix=ORDER.indexOf(p.id),dt=!GAME?0:rewind?(p.dk0||0)*(1-eIO(flyOut?(rewind.top!=null?Math.cbrt(clamp((rewind.top-t)/RW_END_SOLID)):0):clamp((now-rewind.at)/RW_BRIGHT))):leaving&&leaving.back&&!gameFree&&ix===gameAt&&gameAt<ORDER.length-1?bP:locked(p)?(leaving&&leaving.back&&ix===gameAt+1?1-bP:clamp(2*(t-T.expl-T.split)/(T.stage(p.order)+T.dropD)-1)):0,gt=GAME&&!gameEnding&&t>T.blinkAt-600&&!rewind&&!ezRun&&!leaving&&!locked(p)?1:0;
+    pieces.forEach(p=>{const ix=ORDER.indexOf(p.id),dt=!GAME?0:rewind?(p.dk0||0)*(1-eIO(flyOut?(rewind.top!=null?Math.pow(clamp((rewind.top-t)/RW_END_SOLID),.75):0):clamp((now-rewind.at)/RW_BRIGHT))):leaving&&leaving.back&&!gameFree&&ix===gameAt&&gameAt<ORDER.length-1?bP:locked(p)?(leaving&&leaving.back&&ix===gameAt+1?1-bP:clamp(2*(t-T.expl-T.split)/(T.stage(p.order)+T.dropD)-1)):0,gt=PGLOW&&!gameEnding&&t>T.blinkAt-600&&!rewind&&!ezRun&&!leaving&&!locked(p)?1:0;
       p.dk=rewind?dt:(p.dk||0)+(dt-(p.dk||0))*.08;p.gk=(p.gk||0)+(gt-(p.gk||0))*.06});
     // the glow'"'"'s pulse: the chapter to open pulses on its own rhythm; once the game is done (gameFree) every piece glows
     // together with its caption box, as the swell along its dotted line reaches the box (blinkEnd)
@@ -956,10 +965,10 @@ const Hero = (()=>{
     // background grid (zooms with the camera): 1 px lines, snapped to whole canvas pixels
     if(Math.abs(GRIDINFO.n*GRIDINFO.g-W)>.5)fitSidebar();   // grid was sized for a different width: re-fit before drawing
     // it isn't there during the title: it appears when the stack starts breaking down, spreading out from the center (GRID_IN ms)
-    const gRev=reduce||ezShown?1:ezRun?ezW:ez?Math.max(ezW,gRevN()):gRevN();
+    const gRev=reduce||ezShown?1:ezRun?ezW:ez?1:gRevN();   // (v720: the end transition keeps the grid as it is; it used to draw back toward the middle as the pieces rose, then spread out again with the zoom, Math.max(ezW,gRevN()))
     function gRevN(){return freeLay&&!rewind?eReveal(prog(t,freeT0(),GRID_IN)):eSoft(prog(t,T.expl+T.split+(rewind&&!rewind.v0?T.explD-T.split-GRID_IN:0),GRID_IN))}   // (the game done: from the middle out with the rest of the end page, freeT0)   // (replay from the settled tower: the grid draws back in as soon as the pieces start rising, not near the end)
-    if(gRev>0&&GRIDINFO.g>=4&&(!cam||GRIDINFO.g*cam.Z>=4)){   // (guard: a bad square size would never finish drawing)
-      ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=endK()>0?`rgba(179,176,170,${(.09*(1-eIO(endK()))).toFixed(4)})`:GRID_COLOR;ctx.globalAlpha=1;const lw=Math.max(1,Math.round(dpr)),g=GRIDINFO.g;
+    if(gRev>0&&!(REC&&!REC.grid)&&GRIDINFO.g>=4&&(!cam||GRIDINFO.g*cam.Z>=4)){   // (guard: a bad square size would never finish drawing)
+      ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=endK()>0?`rgba(179,176,170,${(.09*(1-endF())).toFixed(4)})`:GRID_COLOR;ctx.globalAlpha=1;const lw=Math.max(1,Math.round(dpr)),g=GRIDINFO.g;
       // (the last line falls exactly on the right edge of the screen: pull it 1 px in so it's visible and closes the last square)
       if(!cam){for(let i=-Math.ceil((GRIDINFO.ox||0)/g);gridLine(i)<=W;i++)if(gridLine(i)>=0)ctx.fillRect(Math.min(Math.round(gridLine(i)*dpr),cv.width-lw),0,lw,cv.height);
                for(let j=-Math.ceil(GRIDINFO.oy/g);gridRow(j)<=Hh;j++)ctx.fillRect(0,Math.round(gridRow(j)*dpr),cv.width,lw)}
@@ -982,7 +991,7 @@ const Hero = (()=>{
     // draw); all the layers of all the pieces are drawn together from the lowest up, so pieces passing behind a circle
     // go behind it and the tabs fit
     if(freeLay&&(bgOn(t)||rewind)||ezCam){const cT=cTf,sT=sTf,cP=cPf,sP=sPf;   // (its own fixed isometric view: the main circle stays flat on this screen)
-      const gA=ezCam?1:(rewind?1-eIO(clamp((now-rewind.at)/RW_OUT)):1),eA=1-eIO(endK()),BG="#fdfcf7",k=ezCam?1:loopK();   // (END_ZOOM: the rise is a rewind too, but the pattern must keep falling, or it froze while the real circle dropped)
+      const gA=ezCam?1:(rewind?1-eIO(clamp((now-rewind.at)/RW_OUT)):1),eA=1-endF(),BG="#fdfcf7",k=ezCam?1:loopK();   // (END_ZOOM: the rise is a rewind too, but the pattern must keep falling, or it froze while the real circle dropped)
       // (on the grid: a cell is a whole even number of grid squares wide, so half cells and rows (half a cell) are whole squares; a
       //  circle sits in the middle of the screen, where the grid's center lines cross, and every circle is centered on a grid crossing)
       const gq=GRIDINFO.g||24,cw=bgCellSq()*gq,ch=cw*BG_ROW,RN=Math.ceil(Hh/2/ch)+3,CN=Math.ceil(W/2/cw)+2,bc=ezCam?ezCam.bg:ezShown&&ezZ&&ezZ.D1?{F:[W/2,Hh/2+EZ_ROW*ch-bgUp()],C:[W/2,Hh/2+EZ_ROW*ch-bgUp()],Z:ezZ.Z0*Math.exp(-ezLz(performance.now()))}:cam,Z=bc?bc.Z:1,bPt=([x,y])=>bc?[bc.C[0]+bc.Z*(x-bc.F[0]),bc.C[1]+bc.Z*(y-bc.F[1])]:[x,y];   // (END_ZOOM: its own camera, bc)
@@ -990,9 +999,10 @@ const Hero = (()=>{
       const bR=Math.hypot(W,Hh)/2,bgFade=(x,y)=>{const d=Math.hypot((x-W/2)*FADE_X_FREE,(y-Hh/2)/fadeY())/bR;const F=fadeAB();return eIO(clamp((F[1]-d)/(F[1]-F[0])))};   // full strength near the middle, gone toward the corners
       {const rr=BG_SIZE*cw/2;let c=0;while(c>-40){const x=W/2+(c-1)*cw/2+rr;if(x<=0||bgFade(x,Hh/2)<=.02)break;c--}bgColMin=c}   // (the leftmost column that still shows: on screen and not faded out, counting the circle's width; the title's rescramble ends as its drop ends)
       if(gA>0&&eA>0){ctx.lineWidth=(ezCam?lerp(lw,Math.max(.6,lw*.6),ezW):Math.max(.6,lw*.6))*dpr;ctx.lineJoin="round";ctx.globalAlpha=1;const L=[];
-        const RNz=Math.ceil(RN/Math.min(1,Z)),CNz=Math.ceil(CN/Math.min(1,Z));
+        const RNz=Math.ceil(RN/Math.min(1,Z)),CNz=Math.ceil(CN/Math.min(1,Z)),LB=[];
         for(let row=-RNz;row<=RNz;row++)for(let c=-CNz;c<=CNz;c++){
           const col=2*c+(((row%2)+2)%2),[X,Y]=bPt([W/2+col/2*cw,Hh/2+row*ch-bgUp()]);   // col: the column in half cells (its conveyor)
+          if(PL_ON&&!reduce)LB.push([col,row]);   // (v700: the label to the left of this circle)
           if(X<-cw*Z||X>W+cw*Z||Y<-3*ch*Z||Y>Hh+ch*Z)continue;
           if(ezCam&&row===EZ_ROW&&col===0)continue;   // (END_ZOOM: that circle is the real pieces until the switch)
           const tau=(((loopClk+col*BG_WAVE_X)%P)+P)%P,perm=BG_PERMS[((col%4)+4)%4];
@@ -1005,6 +1015,32 @@ const Hero = (()=>{
             L.push({h:z-H,d:dep,f:()=>{shape(z-H);ctx.fillStyle=side;ctx.fill();ctx.setTransform(1,0,0,1,0,0);ctx.strokeStyle=line;ctx.stroke()}});
             for(let q=N-1;q>=1;q--)L.push({h:z-H*q/N,d:dep,f:()=>{shape(z-H*q/N);ctx.fillStyle=side;ctx.fill()}});
             L.push({h:z,d:dep,f:()=>{shape(z);ctx.fillStyle=fill;ctx.fill();ctx.setTransform(1,0,0,1,0,0);ctx.strokeStyle=line;ctx.stroke()}})})}
+        // v700: BRAND / [DIS]ASSEMBLED between the columns: one to the left of every circle, halfway to its neighbor in the same
+        // row, centered on the circle's height. Each cycle of that circle: as the next batch starts falling into it (tau = BG_HOLD)
+        // it fades in (PL_IN) and scrambles, its letters settling from the start of the phrase to its end, the last one as the
+        // circle's last piece lands; then it flashes orange once (PL_FL) and fades out (PL_OUT) before the next batch. Before
+        // a column starts moving (the end transition's rise) it scrambles in with the rise and holds, and flashes as the column
+        // starts (for the real circle: as it has joined). Drawn under the pieces (the next column's pieces fall through it).
+        if(LB.length&&PP){const Pf=P-BG_HOLD,PL_END=Pf+PL_FL+PL_HOLD+PL_OUT,PL_GATE=labClk0===-Infinity?-Infinity:labClk0+(((BG_HOLD-labClk0)%P)+P)%P,   /* v705: from the first drop on (the pieces falling into the real circle's spot as it drops get theirs; was: after it, + Pf) */u=x=>PP.g[x]?PP.g[x][0]/PP.upm-.05:.55,L1=[..."BRAND"],L2=[..."[DIS]ASSEMBLED"],C2="lllllddddddddd";
+          const w2=L2.reduce((a,x)=>a+u(x),0)-2*.15,sz=PL_W*cw*Z/w2,aB=eA*(ezCam?lerp(1,BG_A,eIO(clamp((ezW-.35)/.65))):BG_A)*gA;
+          if(sz*dpr>=4&&aB>.001){ctx.setTransform(dpr,0,0,dpr,0,0);const nA=L1.length+L2.length,ORG="#c8693a",INK="#5f5e5b",LN="#9d9b97",cyc=Math.floor(now/PL_CYC);
+            for(const [col,row] of LB){const [lx,ly0]=bPt([W/2+(col+1)/2*cw,Hh/2+row*ch-bgUp()]),ly=ly0+g*sT*H/2;
+              if(lx<-sz*6||lx>W+sz*6||ly<-sz*2||ly>Hh+sz*2)continue;
+              const raw=loopClk+col*BG_WAVE_X,still=ezCam&&!ez.clk||(ezShown||ezCam)&&raw<0;let s;
+              if(still)continue;   // (v701: nothing before a column starts moving)
+              {const r0=Math.max(0,labClk0+col*BG_WAVE_X),fs1=r0+(((BG_HOLD-r0)%P)+P)%P;
+                s=(((raw-BG_HOLD)%P)+P)%P;
+                if(s<PL_SHOW){s+=P;if(s>=PL_END)continue}   // (v711: before this cycle's label shows, the last one may still be up: it runs into the next cycle)
+                if(raw-s<fs1-.5)continue;   // (v701: no flash as a column starts; only whole cycles)
+                if(loopClk-s<PL_GATE)continue}   // (v701: only cycles that start once the real circle's first drop has landed)
+              const life=s<PL_SHOW+PL_IN?eIO((s-PL_SHOW)/PL_IN):s>PL_END-PL_OUT?1-eIO(clamp((s-(PL_END-PL_OUT))/PL_OUT)):1,a=aB*life*bgFade(lx,ly);if(a<=.003)continue;
+              const f=s>=Pf&&s<Pf+PL_FL?Math.sin(Math.PI*(s-Pf)/PL_FL):0;ctx.globalAlpha=a;
+              const line=(chs,cs,k0,cy)=>{let w=0;chs.forEach((x,i)=>{w+=u(x);if(x==="["||chs[i+1]==="]")w-=.15});let x=lx-w*sz/2;
+                chs.forEach((x0,i)=>{const k=k0+i,set=s>=PL_SET0+k*(Pf-PL_SET0)/(nA-1),br=x0==="["||x0==="]";
+                  const chr=set||br?x0:CAPS[(Math.imul(Math.imul(col+977,73856093)^Math.imul(row+331,19349663)^Math.imul(k+17,83492791)^Math.imul(cyc,2654435761|0),2246822519|0)>>>8)%26];
+                  vecGlyph(chr,x,cy+PP_MID*sz,sz,f?mix(cs[i]==="l"?LN:INK,ORG,f):cs[i]==="l"?LN:INK);x+=(u(x0)-(x0==="["||chs[i+1]==="]"?.15:0))*sz})};
+              line(L1,"ddddd",0,ly-.525*sz);line(L2,C2,L1.length,ly+.525*sz)}
+            ctx.globalAlpha=1;ctx.setTransform(1,0,0,1,0,0)}}
         L.sort((A,B)=>A.h-B.h||A.d-B.d);L.forEach(e=>e.f());
         // it shows from the middle of the screen out, like the grid on the first page (a soft-edged circle growing over GRID_IN ms)
         const rp=reduce||rewind||ezShown?1:eReveal(prog(t,freeT0(),GRID_IN));
@@ -1056,12 +1092,12 @@ const Hero = (()=>{
       const w=p.pst?PSTICK.wFollow:PSTICK.wBack,z=p.pst?1:PSTICK.zBack,H=Math.min(dt,.05),N=Math.max(1,Math.ceil(H/.004)),h=H/N;   // (small fixed slices: no twitching)
       for(let i=0;i<N;i++){p.qvx+=(w*w*(tx-p.qx)-2*z*w*p.qvx)*h;p.qvy+=(w*w*(ty-p.qy)-2*z*w*p.qvy)*h;p.qx+=p.qvx*h;p.qy+=p.qvy*h}}
     // caption boxes have their own hover (they just grow a little; only the pieces open a chapter)
-    for(const p of pieces){const bx=p.box,m=10*(p.bh||0),inBox=live&&!narrow&&!!mouse&&!hov&&!!bx&&mouse[0]>=bx[0]-m&&mouse[0]<=bx[2]+m&&mouse[1]>=bx[1]-m&&mouse[1]<=bx[3]+m;   // (a hovered box keeps its hover a little outside its edge, as it drifts)
+    for(const p of pieces){const bx=p.box,m=10*(p.bh||0),inBox=live&&!narrow&&!!mouse&&!hov&&!!bx&&!locked(p)&&mouse[0]>=bx[0]-m&&mouse[0]<=bx[2]+m&&mouse[1]>=bx[1]-m&&mouse[1]<=bx[3]+m;   // (a hovered box keeps its hover a little outside its edge, as it drifts)
       // sticky: once the cursor touches a box, the box (and the end of its line) is pulled after the cursor, stretching
       // like a rubber band; past STICK.detach px from its spot it lets go and springs back smoothly
       p.sx=p.sx||0;p.sy=p.sy||0;p.svx=p.svx||0;p.svy=p.svy||0;
       let tx=0,ty=0;
-      if(bx&&!reduce){const ax=(bx[0]+bx[2])/2-p.sx,ay=(bx[1]+bx[3])/2-p.sy;   // the box's own spot (without the pull)
+      if(bx&&!reduce&&!locked(p)){const ax=(bx[0]+bx[2])/2-p.sx,ay=(bx[1]+bx[3])/2-p.sy;   // the box's own spot (without the pull)
         if(!p.stuck&&inBox)p.stuck=true;
         if(drag&&drag.k==="b"&&drag.p===p){p.stuck=true;const dx=mouse[0]-ax,dy=mouse[1]-ay,MX=STICK.max*DRAG_MORE,MY=STICK.maxY*DRAG_MORE;tx=MX*Math.tanh(dx*STICK.pull/MX);ty=MY*Math.tanh(dy*STICK.pullY/MY)}
         else if(p.stuck){const dx=live&&!narrow&&mouse&&!hov?mouse[0]-ax:1e9,dy=mouse?mouse[1]-ay:0,d=Math.hypot(dx,dy);
@@ -1161,7 +1197,7 @@ const Hero = (()=>{
       const strokeC=lz?mix(MINI_C[p.id],p.stroke,lz.k):p.stroke;   // (the logo has no outlines: they come in as it grows)
       // the game-done screen (freeLay): the locked pieces are dimmed by lightness, not opacity: their colors mixed toward the page
       // as far as the opacity would have faded them, so they stay solid and the background pattern doesn't show through
-      const dimL=ezCam?(()=>{const cX=s.dx*s.o,cY=s.dy*s.o;return 1-(1-lerp(dimK(p),1-BG_A,eIO(clamp((ezW-.35)/.65))))*(1-eIO(endK()))*lerp(1,fadeAtF(ma*cX+mc*cY+me,mb*cX+md*cY+mf0),1-ezCalm())})()   /* (the feather eases in over the rise, so the tower doesn't lighten at once) */:dimK(p),PAGE="#fdfcf7",fillD=dimL?mix(fillC,PAGE,dimL):fillC,sideD=dimL?mix(sideC,PAGE,dimL):sideC,strokeD=dimL?mix(strokeC,PAGE,dimL):strokeC;
+      const dimL=ezCam?(()=>{const cX=s.dx*s.o,cY=s.dy*s.o;return 1-(1-lerp(dimK(p),1-BG_A,eIO(clamp((ezW-.35)/.65))))*(1-endF())*lerp(1,fadeAtF(ma*cX+mc*cY+me,mb*cX+md*cY+mf0),1-ezCalm())})()   /* (the feather eases in over the rise, so the tower doesn't lighten at once) */:dimK(p),PAGE="#fdfcf7",fillD=dimL?mix(fillC,PAGE,dimL):fillC,sideD=dimL?mix(sideC,PAGE,dimL):sideC,strokeD=dimL?mix(strokeC,PAGE,dimL):strokeC;
       // outline thickness: as in the intro, but once a piece is shown bigger on screen than the intro circle (zoomed in on a
       // click) it thickens with it, so the zoomed piece looks the same weight as the flat pieces in the opening
       const lwP=ezCam?lerp(lw,Math.max(.6,lw*.6),ezW):lw*Math.max(1,Math.hypot(ma,mb)/S0);   // (END_ZOOM: thins to the pattern's line)   // (hypot(ma, mb): the piece's actual on-screen scale; S0: the intro circle's)
@@ -1170,12 +1206,12 @@ const Hero = (()=>{
       // toward white, like the caption boxes' glow), swelling in and out every GLOW_PER ms. The glow comes from the piece's
       // bottom outline (that has the right perspective for what's around the piece) and its top one, filled with a blurred
       // shadow; the piece drawn over them covers the inside. (Ripples were tried before.) With reduced motion: a steady glow.
-      const glow=()=>{if(GAME&&(p.gk||0)>.01&&fadeA>=1){const pl=glowPl(p),a=Math.round(255*GLOW_A*p.gk*pl);
+      const glow=()=>{if(PGLOW&&(p.gk||0)>.01&&fadeA>=1){const pl=glowPl(p),a=Math.round(255*GLOW_A*p.gk*pl);
         if(a>0){ctx.save();const gc=mix(p.stroke,"#ffffff",LIT),ga=k=>gc+Math.round(a*k).toString(16).padStart(2,"0");
           const gz=Math.max(1,Math.hypot(ma,mb)/S0),FAR=2e4;ctx.shadowBlur=GLOW_BLUR*(.6+.4*pl)*dpr*gz;ctx.shadowOffsetX=FAR;
           ctx.fillStyle=ctx.strokeStyle="#000";ctx.lineJoin="round";ctx.lineWidth=2*GLOW_SPREAD*dpr*gz;   // the shape itself is drawn far off screen, so only its shadow shows; the thick stroke gives the glow a solid spread before the blur
           for(let i=0;i<GLOW_PASSES;i++)[s.z-H,s.z].forEach(z=>{ctx.shadowColor=ga(z===s.z?GLOW_UP:1);ctx.setTransform(1,0,0,1,-FAR,0);ctx.transform(...planeP(z));local();ctx.rotate(p.k*Math.PI/2);trace();ctx.setTransform(1,0,0,1,-FAR,0);ctx.fill();ctx.stroke()});ctx.restore()}}};   // (drawn GLOW_PASSES times over, so the glow builds up stronger)
-      const fillT=lz?mix(MINI_C[p.id],fillC,lz.k):GAME&&(p.gk||0)>.01?mix(fillD,mix(p.stroke,"#ffffff",LIT),GLOW_TOP*p.gk*glowPl(p)):fillD;   // (the chapter to open: its top face tints toward the glow color with the pulse, GLOW_TOP of the way at the peak)
+      const fillT=lz?mix(MINI_C[p.id],fillC,lz.k):PGLOW&&(p.gk||0)>.01?mix(fillD,mix(p.stroke,"#ffffff",LIT),GLOW_TOP*p.gk*glowPl(p)):fillD;   // (the chapter to open: its top face tints toward the glow color with the pulse, GLOW_TOP of the way at the peak)
       const bottom=()=>{shape(s.z-H);ctx.fillStyle=sideD;ctx.fill();screen();ctx.strokeStyle=strokeD;ctx.lineWidth=lwP;ctx.stroke()};
       const slice=k=>{shape(s.z-H*k/N);ctx.fillStyle=sideD;ctx.fill()};
       const top=()=>{shape(s.z);ctx.fillStyle=fillT;ctx.fill();screen();ctx.strokeStyle=strokeD;ctx.lineWidth=lwP;ctx.stroke();
@@ -1232,7 +1268,7 @@ const Hero = (()=>{
       for(const p of pieces){
         const [lfx,lfy]=floatOf(p,t),[bfx0,bfy0]=floatBox(p,t),bfx=bfx0+(p.sx||0)+(p.lbx||0),bfy=bfy0+(p.sy||0)+(p.lby||0),lcx=cx+lfx,lcy=cy+lfy;   // the piece's drift, and its box's own drift
         // (alternate look: all four names fade in together, once the last piece has landed: ALT_NAMES_IN ms, soft in-out)
-        const t0=narrow?ALT_NAMES_AT:p.labAt,lp=narrow?eIO(prog(t,t0,ALT_NAMES_IN)):eOut(prog(t,t0,T.labelD));if(lp<=0||freeLay||ezRun){p.box=null;continue}   // (the game done: no labels, on any screen size)
+        const t0=narrow?ALT_NAMES_AT:p.labAt,lp=narrow?eIO(prog(t,t0,ALT_NAMES_IN)):eOut(prog(t,t0,T.labelD));if(lp<=0||freeLay||ezRun||REC&&!REC.labels){p.box=null;continue}   // (the game done: no labels, on any screen size)
         const ALT_NUMS=false;   // the CH.01 ... CH.04 numbers on the pieces in the alternate look (smaller screens): off (set true to bring them back)
         if(narrow&&!ALT_NUMS){p.box=null;continue}
         if(narrow){   // small screens: chapter name printed on the piece's top face
@@ -1402,7 +1438,7 @@ const Hero = (()=>{
   // ease softly into the flat circle, which then opens with the same soft ease the pieces close up with (eSoft)
   const RW_DRAG=1000,RW_RAMP=700,RW_FLOAT=2400,RW_FALL=1.6,RW_SLOW=.45;
   const RW_OUT=500;   // ms: a replay from the settled tower fades the labels out this fast
-  const RW_END=.95,RW_END_IN=450,RW_END_SOLID=900;   // (were 1.5 / 1200: barely started rising, then everything jumped with the zoom)   // (were 1.1 / 1600: the zoom follows the rise, so a quicker rise makes a quicker zoom)   // (were .9 / 2000, sped up a bit; RW_END_IN was 1300, now a longer ease-in since it starts earlier; 1.3 / 800 rose too quickly; .7 / 2000 before that)   // RW_END_SOLID: there the dimmed pieces fade back to full strength by how far they've risen (not by time, so it's the same wherever SKIP TO END was pressed): solid once they've risen this much of the timeline (ms; about 1.2 s into the slow start; the cube root keeps its pace like the earlier time-based fade, 100 ms hold + 1075 ms)
+  const RW_END=.95,RW_END_IN=450,RW_END_SOLID=1600;   /* v720: was 900 with a cube root (full strength within a few hundred ms of the start); now ^.75, more even */   // (were 1.5 / 1200: barely started rising, then everything jumped with the zoom)   // (were 1.1 / 1600: the zoom follows the rise, so a quicker rise makes a quicker zoom)   // (were .9 / 2000, sped up a bit; RW_END_IN was 1300, now a longer ease-in since it starts earlier; 1.3 / 800 rose too quickly; .7 / 2000 before that)   // RW_END_SOLID: there the dimmed pieces fade back to full strength by how far they've risen (not by time, so it's the same wherever SKIP TO END was pressed): solid once they've risen this much of the timeline (ms; about 1.2 s into the slow start; the cube root keeps its pace like the earlier time-based fade, 100 ms hold + 1075 ms)
   // the game's own replay (after the 4th / SKIP TO END): it starts right away, so the pieces ease into rising over RW_END_IN ms (a much slower start than the usual RW_RISE_IN) and then rise at RW_END x the usual speed (was .4 with the usual start), leaving time for the title's scramble and flashes (tagFinale) before the circle turns flat
   const RW_BRIGHT=700,RW_RISE_IN=400,RW_SKIP=12,RW_KICK=120,RW_FAST=3,RW_FAST_FROM=0,RW_FAST_TO=1100;   // rewinding from rest: one smooth speed-up over RW_RISE_IN ms; RW_FAST x speed until RW_FAST_FROM ms before the last landing, easing to normal by RW_FAST_TO ms before it; RW_KICK ms to get going
   // the replay's opening starts while the circle is still tilting back (OPEN_LEAD ms of the timeline before it's flat);
@@ -1413,10 +1449,11 @@ const Hero = (()=>{
   // finale, then the replay into the BRAND / ASSEMBLED circle)
   skipEl&&skipEl.addEventListener("click",()=>{if(!GAME||gameFree||gameEnding||leaving||rewind)return;skipEl.blur();
     gameEnding=true;window.tagFinale(()=>{gameEnding=false;gameAt=0;freeNext=true;replayBtn.click()})});
+  if(REC){REC.open=id=>leave(id);REC.finale=()=>{if(gameEnding||leaving||rewind)return;gameEnding=true;window.tagFinale(()=>{gameEnding=false;gameAt=0;freeNext=true;replayBtn.click()})}}   // (v727, record.js: the chapter reveal clicks a piece, the finale plays SKIP TO END)
   replayBtn.addEventListener("click",()=>{
     if(reduce){show(true);return}
     const now=performance.now();
-    ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezRun=false;gameEnding=false;if(!freeNext){if(freeLay)tagResetDue=true;else window.tagReset()}   // (the wordmark: the tagline goes back to "Four parts. / One brand.")
+    ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezSettleAt=0;ezRun=false;gameEnding=false;if(!freeNext){if(freeLay)tagResetDue=true;else window.tagReset()}   // (the wordmark: the tagline goes back to "Four parts. / One brand.")
     gameAt=0;flyOut=freeNext;gameFree=freeNext;freeNext=false;   // the wordmark starts the game over (after the replay only STRATEGY can be opened); after the 4th, the replay leaves every chapter open instead (gameFree)
     leaving=null;pieces.forEach(p=>{p.focus=false});   // (a hovered or just-clicked piece isn't snapped back to 3D: its turn eases back on its own spring, since nothing can be hovered during the rewind; snapping it made the bottom piece jolt)
     pieces.forEach(p=>{p.dk0=p.dk||0});   // dimmed pieces (the game) fade back to full strength (RW_BRIGHT ms) while the pieces start rising
@@ -1451,7 +1488,7 @@ const Hero = (()=>{
       else rewind.tau+=v*Math.max(0,now-rewind.prev);
       // EZ_RISE: the zoom out runs while the tower assembles: from the moment the pieces start rising, its progress follows
       // the rise (eZoom of how far it has come), done EZ_ZEND of the way through it
-      if(ezr&&!ez&&rewind.top!=null){ez={at:now,top:rewind.top,w:0};ezZ={t0:now}   /* v694: the zoom starts with the rise (v676-693: held still until the first drop) */}
+      if(ezr&&!ez&&rewind.top!=null){ez={at:now,top:rewind.top,w:0};ezZ={t0:now};labClk0=-Infinity   /* v694: the zoom starts with the rise (v676-693: held still until the first drop) */}
       if(ezr&&ez&&ez.top!=null)ez.w=ezZ&&ezZ.D1?clamp(ezLz(now)/ezZ.D1):0;   /* v669: the one zoom (ezLz); was eZoom of the rise's progress from EZ_ZSTART to EZ_ZEND */   // (the pieces start rising first: the zoom starts EZ_ZSTART of the way through the rise)   // (it ends EZ_ZEND of the way through the rise, so the whole pattern is in view while the wave sweeps in; it ended where the last slow-down starts, but then the wave began while still zoomed in, off screen)
       // ... and the falling wave starts (right to left, the rightmost column on screen first) once the zoom is EZ_FALL_W out
       // (timed so the wave reaches the middle column exactly as the zoom ends: the circle lines up and drops at once. remTo:
@@ -1464,7 +1501,7 @@ const Hero = (()=>{
           const fe=T.expl+T.explD,spd=(tau,tr)=>(T.rewindSpeed+(RW_FAST-T.rewindSpeed)*eIO(clamp((tau-(fe-RW_FAST_TO))/(RW_FAST_TO-RW_FAST_FROM))))*RW_END*eIO(clamp(tr/RW_END_IN));
           let tau=rewind.tau,tr=now-rewind.feAt,ms=0;while(tau>tz&&tau>d0&&ms<8000){tau-=Math.max(.01,spd(tau,tr))*8;tr+=8;ms+=8}
           rem=tau<=tz?ms:ms+inDec(d0,EZ_DEC,2*EZ_DEC/Math.max(.05,spd(tau,tr)),tz)}
-        if(rewind.dec&&now-rewind.dec.at>=rewind.dec.Td){ez.clk=true;loopClk=BG_HOLD+EZ_PRE;   /* v675: started the moment the circle is fully joined and at rest (no prediction, which could run early so it came apart before it had closed); the columns to its right start mid-cycle, off screen */}}   // (the zoom mostly done, so the rightmost columns are in view as they drop; the middle column follows in its turn, about 0.64 s later on a 1440 px screen. Timing it from the landing, EZ_EARLY / EZ_AFTER, started the wave while still zoomed in, off screen)
+        if(rewind.dec&&now-rewind.dec.at>=rewind.dec.Td){ez.clk=true;loopClk=BG_HOLD+EZ_PRE;labClk0=loopClk;   /* v675: started the moment the circle is fully joined and at rest (no prediction, which could run early so it came apart before it had closed); the columns to its right start mid-cycle, off screen */}}   // (the zoom mostly done, so the rightmost columns are in view as they drop; the middle column follows in its turn, about 0.64 s later on a 1440 px screen. Timing it from the landing, EZ_EARLY / EZ_AFTER, started the wave while still zoomed in, off screen)
       rewind.prev=now;t=rewind.tau;swayClk=rewind.clk0+(now-rewind.at);   // (from the real moment REPLAY was pressed, not the rewind's start point)
       if(!ezr&&!openAt&&t<=T.lock+OPEN_LEAD)openAt=now;   // the circle starts coming apart while it's still tilting back to flat
       if(t<=T.lock){rewind=null;freeLay=ezm?false:gameFree;ezRun=ezm;if(tagResetDue){tagResetDue=false;window.tagReset()}if(freeLay&&window.tagEnd)window.tagEnd();loopClk=0;openMode=true;flatAt=now;start=openAt+T.openD+T.openHold-T.lock;t=now-start;   // (closes again once opened + held)   // part 2: open up, close again, on as normal
@@ -1494,7 +1531,7 @@ const Hero = (()=>{
     if(homeEl.classList.contains("alt")!==altLook){homeEl.classList.toggle("alt",altLook);if(!altLook)document.dispatchEvent(new Event("burger-close"));document.dispatchEvent(new Event("alt-change"))}   // alternate look: the buttons go into the hamburger menu
     if(zoomCta)zoomCta.classList.toggle("gone",t<navAt||freeLay);   // GET THE BOOK, bottom right: appears with the nav and doesn't fade on a click (not on the game-done screen: it's under the title there)
     if(tagHeadEl)tagHeadEl.classList.toggle("mid",freeLay);   // the game done: the title BRAND / [DIS]ASSEMBLY sits in the middle (it's hidden whenever this changes)
-    if(!freeLay||rewind)tagInDone=false;else if(t>=navAt&&!tagInDone&&!(ezShown&&!reduce&&!ezTitleAt)){tagInDone=true;window.tagIn&&window.tagIn(ezShown&&!reduce?{once:true,onDone:()=>{if(ezShown&&freeLay)Hero.restart()}}:undefined)}   // (v693: after the end transition: scrambles in once, then the title sequence plays again)   // the end page's title scrambles in as the page starts showing (tagIn, end of file)
+    if(!freeLay||rewind)tagInDone=false;else if(t>=navAt&&!tagInDone&&!(ezShown&&!reduce&&!ezTitleAt)){tagInDone=true;window.tagIn&&window.tagIn(ezShown&&!reduce?{once:true,onSettle:()=>{ezSettleAt=performance.now()},onDone:()=>{if(ezShown&&freeLay)Hero.restart()}}:undefined)}   // (v693: after the end transition: scrambles in once, then the title sequence plays again)   // the end page's title scrambles in as the page starts showing (tagIn, end of file)
     if(tagCountEl){const off=!GAME||gameFree||freeLay||t<navAt;tagCountEl.classList.toggle("gone",off);   // the game's counter, under the tagline: which chapter is up (01/04 ... 04/04); fades with the nav on a click
       const nD=gameEnding||rewind&&flyOut?ORDER.length:gameAt,txt=String(nD).padStart(2,"0")+"/"+String(ORDER.length).padStart(2,"0");if(tagCountEl.textContent!==txt)tagCountEl.textContent=txt;   // chapters done: 00/04 ... 04/04 (04/04 through the finale, until it fades with the nav)
       const cc=nD?pieces.find(q=>q.id===ORDER[nD-1]).ink:"";if(tagCountEl._c!==cc){tagCountEl.style.color=cc;tagCountEl._c=cc}   // in the color of the chapter just completed (grey at 00)
@@ -1515,7 +1552,7 @@ const Hero = (()=>{
     //     homeEl.classList.toggle("free",!!freeLay);   // (the end page: wide screens hide the top-left nav, style.css)
     if(freeLay&&window.tagBtnPlace)window.tagBtnPlace();
     for(const b of [tagAbout,tagHome,tagPortfolio,tagRule,tagBox])if(b){b.classList.toggle("gone",tagCta.classList.contains("gone"));b.style.opacity=tagCta.style.opacity;b.style.transition=tagCta.style.transition}   // HOME and ABOUT, left of it: come, go and fade in with it
-    if(skipEl){const off=!GAME||gameFree||gameEnding||t<navAt||!!rewind;skipEl.classList.toggle("gone",off);skipEl.style.opacity=navOut?1-navOut:"";   // SKIP TO END: only while the game is being played; fades with the nav on a click
+    if(skipEl){const off=!GAME||gameFree||gameEnding||t<navAt+SKIP_LAG||!!rewind;skipEl.classList.toggle("gone",off);skipEl.style.opacity=navOut?1-navOut:"";   // SKIP TO END: only while the game is being played; fades with the nav on a click
       if(!off&&zoomCta)skipEl.style.right=(homeEl.clientWidth-zoomCta.offsetLeft+14)+"px"}   // (14 px left of GET THE BOOK)
     // the game-done page shows from the middle out (like its pattern and the grid): the nav's corner pieces fade in as the
     // growing circle reaches them (each by how far its middle is from the screen's middle; the same soft edge as the pattern's mask, its circle reaching 1.2x as far so the corners are fully in by the end)
@@ -1531,9 +1568,20 @@ const Hero = (()=>{
       for(const el of [tagCta,tagAbout,tagHome,tagPortfolio,tagRule])if(el){el.classList.add("gone");el.style.opacity="0"}}   // (v693: just the title, no divider or buttons)
     homeEl.classList.toggle("endsolo",!!(ezShown&&!reduce));
     // v695: the credit under the title: the two centered together on the screen; it fades in a little after the title
-    {const ec=document.getElementById("endCredit");if(ec&&ezShown&&!reduce&&tagHeadEl){const fs=parseFloat(getComputedStyle(tagHeadEl).fontSize)||40,gap=fs*.55,tH=tagHeadEl.offsetHeight,cH=ec.offsetHeight,sh=(gap+cH)/2;
-      homeEl.style.setProperty("--endShift",sh.toFixed(1)+"px");ec.style.top=(homeEl.clientHeight/2-sh+tH/2+gap).toFixed(1)+"px";
-      ec.style.opacity=String(ezTitleAt?eIO(clamp((performance.now()-ezTitleAt-END_CREDIT_LAG)/END_TITLE_IN)):0)}}
+    {const ec=document.getElementById("endCredit");if(ec&&!(ezShown&&!reduce))ec._k=null;if(ec&&ezShown&&!reduce&&tagHeadEl){const cs=getComputedStyle(tagHeadEl),fs=parseFloat(cs.fontSize)||40,lh=parseFloat(cs.lineHeight)||fs*1.05,cfs=parseFloat(getComputedStyle(ec).fontSize)||12,cLH=ec.offsetHeight||cfs*1.2;
+      // placed by the letters themselves: each line's baseline measured with an invisible zero-size marker sitting on it
+      // (computing it from font metrics came out about 45 px off); cap heights from the H
+      const capH=(s)=>{const m=inkL||(inkL=document.createElement("canvas").getContext("2d"));m.font=`400 ${s}px "Proto Mono"`;const q=m.measureText("H");return q.actualBoundingBoxAscent||s*.69};
+      const blAt=(el,first)=>{const k=document.createElement("i");k.style.cssText="display:inline-block;width:0;height:0;vertical-align:baseline;margin:0;padding:0";
+        first?el.insertBefore(k,el.firstChild):el.appendChild(k);const y=k.getBoundingClientRect().top;k.remove();return y};
+      // (v724: worked out only when the screen or font size changes, a few passes until it holds still, and on whole pixels;
+      //  redoing it every frame nudged the credit back and forth by fractions of a pixel, so it stuttered)
+      const key=innerWidth+"|"+innerHeight+"|"+fs+"|"+cfs+"|"+(document.fonts?document.fonts.status:"");
+      if(ec._k!==key){ec._k=key;for(let pass=0;pass<4;pass++){const hb=homeEl.getBoundingClientRect(),ecT=ec.getBoundingClientRect().top;
+        const capTop=blAt(tagHeadEl,true)-capH(fs),baseL=blAt(tagHeadEl,false),cBase=blAt(ec,false)-ecT,cC=capH(cfs),cTop=baseL+fs*END_CREDIT_GAP-(cBase-cC);
+        const mid=hb.top+hb.height/2,cen=(capTop+cTop+cBase)/2,ns=Math.round(endShift+cen-mid);   // (the title's capitals to the credit's baseline, centered on the screen)
+        ec.style.top=Math.round(cTop-(ns-endShift)-hb.top)+"px";if(ns===endShift&&pass)break;endShift=ns;homeEl.style.setProperty("--endShift",endShift+"px")}}
+      ec.style.opacity=String(ezSettleAt?eIO(clamp((performance.now()-ezSettleAt)/END_CREDIT_IN)):0)}}   // (the credit fades in once the title has unscrambled)
     if(burgerEl){burgerEl.classList.toggle("gone",t<navAt);burgerEl.style.opacity=navOut?1-navOut:"";
       if(navOut||t<navAt)document.dispatchEvent(new Event("burger-close"))}
     {const q=sideProg(t)*(1-navOut);
@@ -1618,7 +1666,7 @@ const Hero = (()=>{
     // game starts over from STRATEGY and the intro plays from the start. (Before: it replayed like the old REPLAY button.)
     restart(){if(reduce){replayBtn.click();return}
       if(homeEl.classList.contains("restarting"))return;homeEl.classList.add("restarting");
-      setTimeout(()=>{gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezRun=false;tagResetDue=false;tagInDone=false;loopClk=0;
+      setTimeout(()=>{gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezSettleAt=0;ezRun=false;tagResetDue=false;tagInDone=false;loopClk=0;
         pieces.forEach(p=>{p.dk=0;p.dk0=0;p.gk=0});if(window.tagReset)window.tagReset();
         show(true);setOpen(!isNarrow(),false);
         // (the nav and the end page's pieces start hidden, as on a fresh load; the intro shows them again at its own moment, it
@@ -1654,7 +1702,7 @@ const Hero = (()=>{
         if(t>=endAt){c.remove();return}
         requestAnimationFrame(step)};
       requestAnimationFrame(step)},
-    reset(){gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezRun=false;tagResetDue=false;tagInDone=false;loopClk=0;
+    reset(){gameAt=0;gameFree=false;freeNext=false;gameEnding=false;flyOut=false;freeLay=false;ez=null;ezShown=false;ezZ=null;ezTitleAt=0;ezSettleAt=0;ezRun=false;tagResetDue=false;tagInDone=false;loopClk=0;
       pieces.forEach(p=>{p.dk=0;p.dk0=0;p.gk=0});if(window.tagReset)window.tagReset()},   // the game back to its start (STRATEGY), without showing anything
     // a chapter is hovered in the sidebar: its piece shows its hover state too
     menuHover(id,on){const p=pieces.find(q=>q.id===id);if(p)p.menuHov=on},
@@ -1671,7 +1719,7 @@ const esc = s=>s.replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 
 function renderChapter(id){
   const c = CHAPTERS[id];
-  document.title = `${c.n} ${c.name[0]}${c.name.slice(1).toLowerCase()} — Brand [Dis]assembly`;
+  document.title = `${c.n} ${c.name.toUpperCase()} — BRAND [DIS]ASSEMBLY`;
   document.getElementById("cNum").textContent = c.n;
   document.getElementById("cTitle").innerHTML = esc(c.title).replace(/\n/g,"<br>");
   document.getElementById("cLine").textContent = c.line;
@@ -1740,7 +1788,7 @@ function route(){
   homeV.classList.toggle("about-on", isAb);
   if (isAb){ if (current === "about") return; current = "about"; Hero.hide();
     homeV.classList.add("on"); document.getElementById("chapter").classList.remove("on"); document.documentElement.classList.add("home-on");
-    document.title = "About — Brand [Dis]assembly"; window.scrollTo(0, 0);
+    document.title = "ABOUT — BRAND [DIS]ASSEMBLY"; window.scrollTo(0, 0);
     const ab = document.getElementById("about"), gr = document.getElementById("abGrid");
     ab.scrollTop = 0; gr.style.setProperty("--g", ABGRID.g + "px"); gr.style.setProperty("--gy", (ABGRID.oy || 0) + "px");   // (the home page's grid: same squares, same rows)
     if (abLayout) abLayout();   // line the box, its tabs, the lines, squares and button up with the grid (end of this file)
@@ -1764,7 +1812,7 @@ function route(){
     }
   }
   else {
-    document.title = "Brand [Dis]assembly";
+    document.title = "BRAND [DIS]ASSEMBLY";
     window.scrollTo(0, 0);   // (coming back from a scrolled chapter page: the home page must start at the top, exactly like a fresh load)
     buildEdge();   // the home page is visible now: size the grid and fit the sidebar to it
     // full intro on page load; coming back from a chapter starts from the closed circle
@@ -2145,7 +2193,7 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
   const el = document.getElementById("tagHead"); if (!el) return;
   const OLD = el.innerHTML;
   const NEW = ["BRAND", "[DIS]ASSEMBLED"], NEW_C = ["dddddd", "lllllddddddddd"];   // per letter: d = darker grey, l = lighter
-  const TAG_STEP = 25, TAG_SCR = 230, TAG_CYCLE = 50, TAG_LAG = 2, TAG_FLASH = 760; const TAG_GO = 200;   // (were 30 / 280 / 900 / 250; TAG_FLASH = the .tflash animation in style.css, 2 x .38 s)   // (the replay now starts with the scramble; it started TAG_GO = 150 ms into the flash, then 450; before that after it + 150 ms, TAG_AFTER)   // ms (TAG_LAG: letters)
+  const TAG_STEP = 25, TAG_SCR = 230, TAG_CYCLE = 50, TAG_LAG = 2, TAG_FLASH = 1800; const TAG_GO = 200;   // (v696: TAG_FLASH 3 x .6 s, was 2 x .38 s = 760)   // (were 30 / 280 / 900 / 250; TAG_FLASH = the .tflash animation in style.css, 2 x .38 s)   // (the replay now starts with the scramble; it started TAG_GO = 150 ms into the flash, then 450; before that after it + 150 ms, TAG_AFTER)   // ms (TAG_LAG: letters)
   const kern = w=>w.replace("[", '<b class="tb-o">[</b>').replace("]", '<b class="tb-c">]</b>');
   const finalHTML = '<span class="tag-dark">BRAND</span><br>' + kern("[DIS]") + '<span class="tag-dark">ASSEMBLED</span>';
   const endHTML = '<span class="tag-dark">BRAND</span><br>' + kern("[DIS]") + '<span class="tag-dark">ASSEMBLY</span>';   // the end screen's title (in the middle)
@@ -2155,7 +2203,7 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
   const mid = document.createElement("p"); mid.className = "tag-head mid fin gone"; mid.setAttribute("aria-hidden", "true"); el.after(mid);
   const veil = document.createElement("div"); veil.className = "tag-veil"; veil.id = "tagVeil"; veil.setAttribute("aria-hidden", "true"); mid.before(veil);   // everything else dims behind the middle title while it shows (.tag-veil in style.css)
   let timers = [], iv = null;
-  const stop = ()=>{ timers.forEach(clearTimeout); timers = []; if (iv){ clearInterval(iv); iv = null; } el.classList.remove("tflash", "tbusy"); mid.classList.remove("tflash"); mid.classList.add("gone"); veil.classList.remove("on"); };
+  const stop = ()=>{ timers.forEach(x=>x && x.clear ? x.clear() : clearTimeout(x)); timers = []; if (iv){ clearInterval(iv); iv = null; } el.classList.remove("tflash", "tbusy", "eflash"); { const ec = document.getElementById("endCredit"); if (ec) ec.classList.remove("eflash"); } mid.classList.remove("tflash"); mid.classList.add("gone"); veil.classList.remove("on"); };
   window.tagReset = ()=>{ stop(); el.innerHTML = OLD; };
   window.tagEnd = ()=>{ stop(); el.innerHTML = endHTML; };
   // the end page: as it shows (from the middle out), its title BRAND / [DIS]ASSEMBLY scrambles in like the finale's, but
@@ -2164,7 +2212,7 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
   // each on its own schedule, RE_AT): all its letters cycle, then settle left to right (RE_FIRST, RE_STEP), quicker than
   // the first time. Each letter is its own element (kept), so nothing shifts. Called from Hero (tagIn) when the end page starts showing.
   window.tagIn = (opt)=>{   // opt (v693, the end transition): {once: scramble in once, no later rounds; onDone: called END_HOLD ms after it has settled}
-    stop();const once = !!(opt && opt.once), END_HOLD = 1200;
+    stop();const once = !!(opt && opt.once), END_FLASH_AT = 200, END_HOLD = END_FLASH_AT + 450;   // (v703: one flash as the credit appears, then the restart; was 2000 / 450)   // (v696: 2 s, was 1.2, so the credit, which comes in as the title settles, can be read)
     if (matchMedia("(prefers-reduced-motion: reduce)").matches){ el.innerHTML = endHTML; return; }
     const END = ["BRAND", "[DIS]ASSEMBLY"], END_C = ["ddddd", "llllldddddddd"];
     const IN_FIRST = 400, IN_STEP = 130;   // ms: the first scramble: the first letter settles after IN_FIRST, then one more every IN_STEP, through the whole phrase (about 2.6 s)
@@ -2187,7 +2235,8 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
       const bl = window.bgLoop ? window.bgLoop() : null, clk = bl ? bl.clk : e;
       const NL0 = END[0].length + END[1].length, reStep = bl && bl.dur > 2*RE_FIRST ? (bl.dur - 2*RE_FIRST) / (NL0 - 2) : RE_STEP,   // (each round ends as the drop on the leftmost side ends: its last letter settles at bl.dur)
         t1 = RE_FIRST + (END[0].length - 1)*reStep, rEnd = t1 + RE_FIRST + (END[1].length - 1)*reStep;   // BRAND scrambles first and settles; [DIS]ASSEMBLY only starts scrambling as BRAND's last letter settles (t1)
-      if (!firstDone && e >= D0){ firstDone = true; fdClk = clk; if (once && opt.onDone) setTimeout(opt.onDone, END_HOLD); }
+      if (!firstDone && e >= D0){ firstDone = true; fdClk = clk; if (once && opt.onSettle) timers.push(setTimeout(opt.onSettle, END_FLASH_AT)); if (once && opt.onDone) setTimeout(opt.onDone, END_HOLD);
+        if (once) timers.push(setTimeout(()=>{ const ec = document.getElementById("endCredit"); for (const x of [el, ec]) if (x){ x.classList.remove("eflash"); void x.offsetWidth; x.classList.add("eflash"); } }, END_FLASH_AT)); }   // (v702: the title and the credit under it flash orange twice, .eflash in style.css, once the credit is in)
       let rs = null, rid = null;   // the current round: ms since it started (it starts as a drop starts, every RE_FALLS drops, and only after the first scramble)
       if (firstDone && bl && !once){ const f = Math.floor((clk - bl.hold) / bl.P), fe = f - (((f % RE_FALLS) + RE_FALLS) % RE_FALLS), s = bl.hold + fe * bl.P;
         if (fe >= 0 && s >= fdClk){ rs = clk - s; rid = fe; } }
@@ -2208,7 +2257,8 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
     const flash = ()=>{ mid.innerHTML = finalHTML; mid.classList.remove("gone"); veil.classList.add("on"); if (reduce){ el.innerHTML = ""; timers.push(setTimeout(()=>{ mid.classList.add("gone"); veil.classList.remove("on"); done(); }, 600)); return; }
       void mid.offsetWidth; mid.classList.add("tflash"); timers.push(setTimeout(()=>{ mid.classList.remove("tflash"); mid.classList.add("gone"); veil.classList.remove("on"); el.classList.remove("tbusy"); }, TAG_FLASH)); };
     if (reduce){ flash(); return; }
-    mid.classList.remove("gone"); veil.classList.add("on");
+    const FIN_MID = false;   // (v700: no title in the middle anymore: BRAND / [DIS]ASSEMBLED now scrambles between the falling circles, LAB_* in Hero; the top-left tagline still scrambles away)
+    if (FIN_MID){ mid.classList.remove("gone"); veil.classList.add("on"); }
     el.classList.add("tbusy"); timers.push(setTimeout(done, TAG_GO));   // the replay starts TAG_GO ms into the scramble, easing in slowly (RW_END_IN), so the scramble and the flashes play while the pieces start rising (it started as the flashes started, then after the first flash, then after both; at first right away)
     // the old lines, and each one's color (line 1 lighter, line 2 darker), from the tagline as it is now
     const tmp = document.createElement("div"), oldT = el.innerHTML.split(/<br\s*\/?>/i).map(h=>{ tmp.innerHTML = h; return tmp.textContent.replace(/\u00a0/g, " ").trim(); }), oldC = ["l", "d"];
@@ -2217,18 +2267,37 @@ document.querySelectorAll(".side-cta.lined").forEach(b=>{
     const span = (ch, c, hide)=>{ if (!ch) return ""; const v = hide ? ' style="visibility:hidden"' : "";
       if (ch === "[" || ch === "]") return '<b class="' + (ch === "[" ? "tb-o" : "tb-c") + '"' + v + '>' + ch + '</b>';   // (kerned like the final title, so the middle copy's letters don't shift)
       return c === "d" || hide ? '<span' + (c === "d" ? ' class="tag-dark"' : "") + v + '>' + esc(ch) + '</span>' : esc(ch); };
+    // (v699) the middle title scrambles as slowly as the end title (tagIn: the first letter settles after FIN_FIRST, then one
+    // more every FIN_STEP, through the whole phrase, about 2.7 s): each letter shows in the middle as soon as it has left the
+    // top left, cycling through random capitals until its turn to settle (brackets don't cycle); meanwhile the whole middle
+    // title keeps flashing orange and back (FIN_FLASH ms a flash, driven here: --fk in style.css), from the start of the
+    // scramble until the last letter has settled; it then finishes the flash under way and fades out (FIN_OUT ms)
+    const FIN_FIRST = 400, FIN_STEP = 130, FIN_FLASH = 600, FIN_OUT = 600;
     const t0 = performance.now();
+    let fl = 0, flOn = true; const flashLoop = ()=>{ if (!flOn) return; const p = ((performance.now() - t0) % FIN_FLASH) / FIN_FLASH; mid.style.setProperty("--fk", (.5 - .5*Math.cos(2*Math.PI*p)).toFixed(3)); fl = requestAnimationFrame(flashLoop); };
+    if (FIN_MID){ mid.classList.add("jflash"); flashLoop(); }
+    const endFlash = ()=>{ flOn = false; cancelAnimationFrame(fl); mid.classList.remove("jflash"); mid.style.removeProperty("--fk"); };
+    timers.push({ clear: endFlash });
     const render = ()=>{ const e = performance.now() - t0; let all = true;
       const top = [], mids = [];
       lines.forEach((L, li)=>{ let s = "", m = "";
-        for (let i = 0; i < L.n; i++){ const at = (i + li*TAG_LAG) * TAG_STEP, settled = e >= at + TAG_SCR;
-          m += span(L.t[i] || "", L.c[i], !settled);   // the middle: each letter shows once it has settled (hidden till then, holding its place)
+        for (let i = 0; i < L.n; i++){ const at = (i + li*TAG_LAG) * TAG_STEP, left = e >= at + TAG_SCR, ch = L.t[i] || "";
+          if (!FIN_MID){ const o = L.o[i]; if (!o) continue;   // (v719: the old letters only: each scrambles in place and vanishes, nothing new grows to the right)
+            if (e < at){ all = false; s += span(o, L.oc); continue; }
+            if (!left){ all = false; s += span(o === " " ? " " : CAPS[Math.floor(Math.random()*CAPS.length)], L.oc); continue; }
+            s += span(o, L.oc, true); continue; }
+          const k = li ? lines[0].t.length + i : i, fix = Math.max(at + TAG_SCR, FIN_FIRST + k*FIN_STEP);   // when it settles in the middle
+          if (ch && e < fix) all = false;
+          m += !left ? span(ch, L.c[i], true) : e >= fix || ch === "[" || ch === "]" ? span(ch, L.c[i]) : span(ch ? CAPS[Math.floor(Math.random()*CAPS.length)] : "", L.c[i]);   // hidden, settled, or cycling
           if (e < at){ all = false; s += span(L.o[i] || "", L.oc); continue; }   // the wave hasn't reached it: the old letter (or nothing yet)
-          if (!settled){ all = false; s += span(CAPS[Math.floor(Math.random()*CAPS.length)], L.c[i] || L.oc); continue; }   // cycling
-          s += span(L.t[i] || L.o[i] || "", L.c[i] || L.oc, true); }   // settled: gone from the top left (it holds its place, so the rest don't shift)
+          if (!left){ all = false; s += span(CAPS[Math.floor(Math.random()*CAPS.length)], L.c[i] || L.oc); continue; }   // cycling
+          s += span(L.t[i] || L.o[i] || "", L.c[i] || L.oc, true); }   // gone from the top left (it holds its place, so the rest don't shift)
         top.push(s); mids.push(m); });
       el.innerHTML = top.join("<br>"); mid.innerHTML = mids.join("<br>");
-      if (all){ clearInterval(iv); iv = null; flash(); } };
+      if (all && !FIN_MID){ clearInterval(iv); iv = null; mid.innerHTML = ""; el.classList.remove("tbusy"); return; }
+      if (all){ clearInterval(iv); iv = null; mid.innerHTML = finalHTML;
+        timers.push(setTimeout(()=>{ endFlash(); mid.style.transition = `opacity ${FIN_OUT}ms ease, visibility 0s ${FIN_OUT}ms`; mid.classList.add("gone"); veil.classList.remove("on"); el.classList.remove("tbusy");
+          timers.push(setTimeout(()=>{ mid.style.transition = ""; }, FIN_OUT + 50)); }, FIN_FLASH - (e % FIN_FLASH))); } };   // (the flash under way plays to its end first)
     render(); iv = setInterval(render, TAG_CYCLE);
   };
 })();
